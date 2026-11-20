@@ -17,7 +17,9 @@
     "prebuild": "npm run validate && npm run build-data",
     "pretest": "npm run build-data",
     "test": "node scripts/test.mjs",
-    "backup": "node scripts/backup.mjs"
+    "backup": "node scripts/backup.mjs",
+    "review-sheet": "py scripts/review_sheet.py",
+    "apply-review": "py scripts/apply_review.py"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.1.11",
