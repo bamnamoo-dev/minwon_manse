@@ -1,7 +1,7 @@
 # 민원만세 — AI 코딩 에이전트 작업 규칙
 
 서울특별시교육청 「민원편람」(**2026 개정판**, 2026-11-19 2025판에서 이관)을 원 소스로 한 **담당자용 종합 민원 검색기**.
-**담당자 할 일: `docs/할일.md`** · 최근 작업·결정·남은 일: `docs/작업기록_2026-11-19.md`(2026판 이관), `docs/작업기록_2026-11-16.md` · 전체 계획: `docs/민원만세_개발계획서.md` · 디자인 개편: `docs/디자인_개편계획.md` · 데이터 검수 현황: `docs/검수_체크리스트.md`, `docs/extract_report.md`
+**담당자 할 일: `docs/할일.md`** · **다음 작업(Phase 6 대국민용·QR): `docs/Phase6_작업지시서.md`** · 최근 작업·결정·남은 일: `docs/작업기록_2026-11-19.md`(2026판 이관), `docs/작업기록_2026-11-16.md` · 전체 계획: `docs/민원만세_개발계획서.md` · 디자인 개편: `docs/디자인_개편계획.md` · 데이터 검수 현황: `docs/검수_체크리스트.md`, `docs/extract_report.md`
 
 ## 절대 규칙
 1. `source/` 편람 원본은 **절대 수정하지 않는다.** (2025판 `민원편람.md/.pdf`, 2026판 `민원편람(2026).pdf`)
@@ -91,3 +91,11 @@
 - `src/lib/judge.test.ts` 경계값 테스트. 규칙 JSON을 고치면 `npm test`로 확인
 - 화면: `src/components/Judge.tsx` (IssuanceJudge, IdentityJudge, JudgePage `#/judge`), 민원 상세에 자동 삽입(yearRuleIds 있는 민원)
 - 입력값(연도·나이·생년월일)은 컴포넌트 상태에만 — 주소(해시)·localStorage·서버에 넣지 않는다
+
+## 대국민용 (Phase 6 — 계획 확정, 구현 전)
+- 지시서·결정 이유: `docs/Phase6_작업지시서.md`. 구현하면 이 절을 실제 구조대로 고친다
+- `bundle_public.json`: officerChecks·process·guides 제외, `reviewed=false` 민원 제외 (보안 목적 아님 — 편람은 공개 자료)
+- QR 주소는 `#/public/<영문 별칭>` — `data/public_links.json`(사람이 관리). 민원 번호(Mxx)를 QR에 넣지 않는다. `data/minwon/*.json`에 별칭 필드를 넣지 않는다
+- 상황별 버튼은 `data/public_quick.json`(코드에 민원 이름 금지)
+- 대국민 판별기는 출생연도 추정 없음(졸업 연·월 직접 입력)
+- PWA(서비스 워커)는 만들지 않는다. 데이터 fetch 는 `cache: "no-cache"`
