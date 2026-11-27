@@ -15,6 +15,7 @@ import html
 import json
 import re
 import subprocess
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -113,6 +114,7 @@ def parse_todo(todo):
 
 
 def main():
+    sys.stdout.reconfigure(encoding="utf-8")  # Windows 콘솔(cp949)에서 '—' 출력 오류 방지
     ap = argparse.ArgumentParser()
     ap.add_argument("--old-rev", default=DEFAULT_OLD_REV)
     args = ap.parse_args()
