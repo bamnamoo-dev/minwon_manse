@@ -250,9 +250,14 @@ export function IssuanceJudge({
         </div>
       )}
 
-      {/* 대국민용: 신분만 묻는 증명서(재학·재직 등)는 고르기 전에 결과를 보이지 않는다 — 아무것도 안 고른 상태의 '불가'를 발급 불가로 오해하지 않게 */}
-      {forPublic && !needs.needsDate && needs.statuses.length > 0 && statuses.length === 0 ? (
-        <p className="border-l-2 border-line-strong pl-3.5 text-[14px] text-muted">위에서 해당하는 경우를 고르면 결과가 나옵니다.</p>
+      {/* 대국민용: 고르기 전에는 결과 목록을 숨긴다 (휴대폰 화면을 짧게 + 일부 경로만 먼저 보여 오해하지 않게)
+          - 시기가 필요한 증명서: 시기(또는 신분)를 고르기 전
+          - 신분만 묻는 증명서(재학·재직 등): 신분을 고르기 전 — 안 고른 상태의 '불가'를 발급 불가로 오해하지 않게
+          - 고를 것이 없는 증명서는 처음부터 결과를 보여 준다 */}
+      {forPublic && (needs.needsDate ? !hasInput : needs.statuses.length > 0 && statuses.length === 0) ? (
+        <p className="border-l-2 border-accent pl-3.5 text-[14.5px] text-ink-2">
+          {needs.needsDate ? "위에서 시기를 고르면 발급받을 수 있는 곳이 나옵니다." : "위에서 해당하는 경우를 고르면 결과가 나옵니다."}
+        </p>
       ) : (
         <ResultList results={results} hasInput={hasInput} />
       )}

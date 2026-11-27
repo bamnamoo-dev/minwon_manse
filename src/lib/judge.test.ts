@@ -189,6 +189,12 @@ describe("대국민 화면: 같은 창구 묶기 (mergeForPublic)", () => {
   it("1982 월 모름: NEIS는 확인 필요지만 증명발급시스템이 가능 → 가능", () => {
     expect(pub(at(1982))[VISIT]).toBe("ok");
   });
+  it("대국민 안내 말: '연도를 입력하세요' 대신 '시기를 고르세요'", () => {
+    const r = mergeForPublic(judgeRule(b.rules.rules.graduation_ko, b.rules.channels, { dates: [], statuses: [] }));
+    const reasons = r.map((x) => x.reason).join(" ");
+    expect(reasons).not.toContain("연도를 입력하세요");
+    expect(reasons).toContain("시기를 고르세요");
+  });
   it("묶이지 않는 경로는 그대로", () => {
     expect(pub(at(1960, 2))["무인민원발급기"]).toBe("no");
   });

@@ -183,7 +183,8 @@ export function mergeForPublic(results: CellResult[]): CellResult[] {
   for (const r of results) groups.set(r.channel.publicLabel, [...(groups.get(r.channel.publicLabel) ?? []), r]);
   return [...groups].map(([label, rs]) => {
     const verdict = BEST.find((v) => rs.some((r) => r.verdict === v))!;
-    const reasons = [...new Set(rs.filter((r) => r.verdict === verdict).map((r) => r.reason))];
+    // 대국민 화면은 연도를 버튼(시기 구간)으로 고르므로 안내 말도 맞춘다
+    const reasons = [...new Set(rs.filter((r) => r.verdict === verdict).map((r) => r.reason.replace("연도를 입력하세요", "시기를 고르세요")))];
     // 뒤 문구가 같으면 한 번만 (예: "A — 연도를 입력하세요 / B — 연도를 입력하세요" → "A, B — 연도를 입력하세요")
     const tails = new Set(reasons.map((x) => x.split(" — ")[1]));
     const tail = reasons.length > 1 && tails.size === 1 ? [...tails][0] : undefined;
