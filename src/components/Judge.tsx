@@ -1,6 +1,6 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { digitsAndAdvance } from "../lib/focus";
-import { formUrl, type AppData, type PublicData } from "../lib/data";
+import { formUrl, pageRange, printedPage, type AppData, type PublicData } from "../lib/data";
 import {
   estimateGraduation,
   guideMessage,
@@ -17,9 +17,27 @@ import {
   type Ym,
 } from "../lib/judge";
 import { CheckIcon, CopyIcon, DownloadIcon } from "./Icons";
+import { PageViewer } from "./PageViewer";
+import type { SourceRef } from "../lib/types";
 import { DashList, NavyHero, Seg, Step } from "./ui";
 
 /* 입력값(연도·나이)은 이 컴포넌트 상태에만 있고 주소·저장소·서버로 보내지 않는다. */
+
+/** 판별 근거 — 편람 원문 위치(규칙 파일 _meta.sourceRef, 판이 바뀌면 데이터만 고침) + 원문 보기 */
+function SourceNote({ source, children }: { source?: SourceRef; children?: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  if (!source) return <div className="text-xs leading-relaxed text-muted">{children}</div>;
+  return (
+    <div className="text-xs leading-relaxed text-muted">
+      근거: 민원편람 {pageRange(source.pdfPages)}쪽(인쇄 {pageRange(source.pdfPages.map(printedPage))}쪽) 「{source.title}」{" "}
+      <button type="button" onClick={() => setOpen(true)} className="link-quiet no-print">
+        원문 보기
+      </button>
+      {children}
+      {open && <PageViewer title={source.title} pages={source.pdfPages} onClose={() => setOpen(false)} />}
+    </div>
+  );
+}
 
 const inputCls = "rounded-md border border-line-strong bg-surface px-2.5 py-1.5 text-[15px] text-ink outline-none focus:border-accent focus:ring-2 focus:ring-accent/15";
 
@@ -245,7 +263,12 @@ export function IssuanceJudge({
         </div>
       )}
 
-      <ResultList results={results} hasInput={hasInput} />
+      {/* 대국민용: 신분만 묻는 증명서(재학·재직 등)는 고르기 전에 결과를 보이지 않는다 — 아무것도 안 고른 상태의 '불가'를 발급 불가로 오해하지 않게 */}
+      {forPublic && !needs.needsDate && needs.statuses.length > 0 && statuses.length === 0 ? (
+        <p className="border-l-2 border-line-strong pl-3.5 text-[14px] text-muted">위에서 해당하는 경우를 고르면 결과가 나옵니다.</p>
+      ) : (
+        <ResultList results={results} hasInput={hasInput} />
+      )}
 
       {hasInput && !forPublic && (
         <div className="border-l-2 border-accent pl-3.5">
@@ -261,10 +284,10 @@ export function IssuanceJudge({
       )}
 
       {rule.notes.length > 0 && <DashList items={rule.notes} />}
-      <p className="text-xs text-muted">
-        근거: 민원편람 47~48쪽(인쇄 37~38쪽) 「민원 창구별 종류 및 발급 가능 연도」 · 입력한 연도는 저장되지 않습니다
+      <SourceNote source={data.bundle.rules.source}>
+        {" "}· 입력한 연도는 저장되지 않습니다
         {!reviewed && " · 규칙 검수 전"}
-      </p>
+      </SourceNote>
     </div>
   );
 }
@@ -294,7 +317,8 @@ function ResultList({ results, hasInput }: { results: CellResult[]; hasInput: bo
 
 /** 신청인 신원 확인(방문 시) — 누가 왔는지 + 대상자 나이 → 구비서류. 제목·상자 없이 내용만(단계 안에 넣어 쓴다) */
 /** onBirth: 생년월일(연·월)을 넣으면 위로 알려 준다 → 발급 경로의 출생연도 자동 입력 */
-export function IdentityJudge({ data, onBirth }: { data: JudgeData; onBirth?: (b: BirthHint | null) => void }) {
+/** forPublic(대국민용): 위임장 서식을 PDF 먼저(휴대폰에서 바로 보기), HWP는 뒤로 */
+export function IdentityJudge({ data, onBirth, forPublic = false }: { data: JudgeData; onBirth?: (b: BirthHint | null) => void; forPublic?: boolean }) {
   const rules = data.bundle.identity;
   const [visitor, setVisitor] = useState<Visitor>("self");
   const [age, setAge] = useState("");
@@ -434,19 +458,33 @@ export function IdentityJudge({ data, onBirth }: { data: JudgeData; onBirth?: (b
       {visitor === "proxy" && proxyForm && (
         <p className="flex flex-wrap items-baseline gap-x-3 text-[13px] text-ink-2">
           {proxyForm.name} 서식
-          <a href={formUrl(proxyForm.hwp)} download className="link-strong">
-            <DownloadIcon size={13} />
-            HWP
-          </a>
-          <a href={formUrl(proxyForm.pdf)} target="_blank" rel="noreferrer" className="link-quiet">
-            PDF
-          </a>
+          {forPublic ? (
+            <>
+              <a href={formUrl(proxyForm.pdf)} target="_blank" rel="noreferrer" className="link-strong">
+                PDF 보기
+              </a>
+              <a href={formUrl(proxyForm.hwp)} download className="link-quiet inline-flex items-center gap-1">
+                <DownloadIcon size={13} />
+                HWP
+              </a>
+            </>
+          ) : (
+            <>
+              <a href={formUrl(proxyForm.hwp)} download className="link-strong">
+                <DownloadIcon size={13} />
+                HWP
+              </a>
+              <a href={formUrl(proxyForm.pdf)} target="_blank" rel="noreferrer" className="link-quiet">
+                PDF
+              </a>
+            </>
+          )}
         </p>
       )}
-      <p className="text-xs leading-relaxed text-muted">
-        근거: 민원편람 46쪽(인쇄 36쪽) 「신청인 신원 확인 방법(방문 시)」 · 대리인 위임장은 「민원 처리에 관한 법률 시행규칙」 별지 제3호 서식
+      <SourceNote source={rules.source}>
+        {" "}· 대리인 위임장은 「민원 처리에 관한 법률 시행규칙」 별지 제3호 서식
         {!rules.reviewed && " · 규칙 검수 전"}
-      </p>
+      </SourceNote>
     </div>
   );
 }

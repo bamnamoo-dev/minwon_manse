@@ -1,6 +1,7 @@
 {
   "_meta": {
     "source": "민원편람 2025 PDF 47~48쪽(인쇄 37~38쪽) '민원 창구별 종류 및 발급 가능 연도'",
+    "sourceRef": { "title": "민원 창구별 종류 및 발급 가능 연도", "pdfPages": [47, 48] },
     "method": "PDF 페이지 이미지를 직접 보고 수작업 입력 (MD 변환본은 열 이름이 어긋나 있어 사용하지 않음)",
     "reviewed": true,
     "cellSchema": {

@@ -43,13 +43,16 @@ export function MinwonDetail({ data, m }: { data: AppData; m: Minwon }) {
   return (
     <div>
       <NavyHero>
-      <div className="no-print flex items-center justify-between">
+      <div className="no-print flex items-center justify-between gap-3">
         <BackLink />
+        <span className="flex flex-wrap items-center justify-end gap-x-4 gap-y-1">
+        <PublicLinkCopy data={data} id={m.id} />
         <button type="button" onClick={openSource} className="inline-flex cursor-pointer items-center gap-1 text-[13px] text-white/75 underline decoration-white/30 underline-offset-[3px] hover:text-white">
           <FileTextIcon size={13} />
           편람 원문 {printedPage(m.sourcePages[0])}
           {m.sourcePages.length > 1 && `~${printedPage(m.sourcePages.at(-1)!)}`}쪽
         </button>
+        </span>
       </div>
 
       {/* 머리: 민원명 + 창구에서 바로 말할 3가지 */}
@@ -186,6 +189,38 @@ export function MinwonDetail({ data, m }: { data: AppData; m: Minwon }) {
       </div>
       {viewer && <PageViewer title={viewer.title} pages={viewer.pages} onClose={() => setViewer(null)} />}
     </div>
+  );
+}
+
+/**
+ * 민원인 안내 주소 복사 — 전화 문의 때 문자로 보낼 대국민 화면 주소(#/public/<별칭>).
+ * 고정 별칭이 있는 민원만(data/public_links.json): 별칭 없는 #/public/m/ID 는 개정판에서 번호가 바뀌면 다른 민원을 가리키므로 보내지 않는다.
+ * 주소는 지금 열린 사이트 기준(배포본이면 minwon.aisen.kr) — 도메인을 코드에 적지 않는다.
+ */
+function PublicLinkCopy({ data, id }: { data: AppData; id: string }) {
+  const [copied, setCopied] = useState(false);
+  const alias = Object.entries(data.bundle.publicLinks ?? {}).find(([, v]) => v === id)?.[0];
+  if (!alias) return null;
+  const url = `${window.location.origin}${window.location.pathname}#/public/${alias}`;
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      prompt("복사하지 못했습니다. 아래 주소를 직접 복사해 주세요.", url);
+    }
+  };
+  return (
+    <button
+      type="button"
+      onClick={copy}
+      title={`민원인에게 문자로 보낼 안내 주소: ${url}`}
+      className="inline-flex cursor-pointer items-center gap-1 text-[13px] text-white/75 underline decoration-white/30 underline-offset-[3px] hover:text-white"
+    >
+      {copied ? <CheckIcon size={13} /> : <CopyIcon size={13} />}
+      {copied ? "복사됨" : "안내 주소 복사"}
+    </button>
   );
 }
 

@@ -96,6 +96,8 @@
 - 지시서·결정 이유·진행: `docs/Phase6_작업지시서.md`. 구현하면 이 절을 실제 구조대로 고친다
 - `public/data/bundle_public.json`(build_data 가 생성, 타입 `PublicBundle`): officerChecks·process·guides·manuals·formsLibrary 제외, `reviewed=false` 민원 제외 (보안 목적 아님 — 편람은 공개 자료). 테스트 `src/lib/public.test.ts`
 - 고정 주소는 `#/public/<영문 별칭>`(홈페이지·문자 안내용, 개정판 뒤에도 유지) — `data/public_links.json` `links`(사람이 관리, validate 가 형식·중복·대상 검사). 민원 번호(Mxx)를 QR에 넣지 않는다(화면 안 이동용 `#/public/m/<ID>`만). `data/minwon/*.json`에 별칭 필드를 넣지 않는다
+- 담당자 상세 「안내 주소 복사」: 별칭 있는 민원만(지금 열린 사이트 주소 기준, 도메인을 코드에 쓰지 않음). 별칭 없는 `#/public/m/ID` 는 보내지 않는다
+- 판별기 근거 쪽: `issuance_years.json`·`identity.json` 의 `_meta.sourceRef {title, pdfPages}` (판이 바뀌면 여기만)
 - 상황별 버튼은 `data/public_quick.json` `buttons[]`: `label` + `links`(별칭) 또는 `category`(분류) 중 하나 (코드에 민원 이름 금지)
 - 화면: `src/components/Public.tsx`(PublicApp·첫 화면·검색) · `PublicDetail.tsx`. `App.tsx` 가 `#/public` 이면 데이터를 받기 전에 갈라서 bundle.json 을 받지 않는다(`usePublicData`)
 - 대국민 판별기는 출생연도 추정 없음(`IssuanceJudge forPublic`). 경로 이름은 `issuance_years.json` `channels[].publicLabel`(같은 이름끼리 `mergeForPublic` 으로 한 줄)

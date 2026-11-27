@@ -111,6 +111,7 @@ const identity = {
   cases: idFile.cases,
   unmatched: idFile.unmatched,
   reviewed: !!idFile._meta.reviewed,
+  source: idFile._meta.sourceRef, // 편람 원문 쪽 (판별기 근거·원문 보기)
 };
 
 const edition = read("data/edition.json"); // 지금 쓰는 편람 판 (판이 바뀌면 이 파일만 고침)
@@ -130,12 +131,14 @@ const bundle = {
   builtAt: new Date().toISOString().slice(0, 10),
   minwon,
   guides,
-  rules: { channels: rulesFile.channels, rules: rulesFile.rules, reviewed: !!rulesFile._meta?.reviewed },
+  rules: { channels: rulesFile.channels, rules: rulesFile.rules, reviewed: !!rulesFile._meta?.reviewed, source: rulesFile._meta.sourceRef },
   identity,
   synonyms,
   manuals,
   formsCommon,
   formsLibrary: formsLibrary(),
+  // 대국민 고정 주소 별칭 → 민원 ID — 담당자 상세의 「안내 주소 복사」(전화·문자 안내용)
+  publicLinks: read("data/public_links.json").links as Record<string, string>,
 };
 
 mkdirSync(join(ROOT, "public/data"), { recursive: true });
@@ -147,7 +150,7 @@ console.log(`bundle.json: 민원 ${minwon.length} · 업무안내 ${guides.lengt
    - 민원인 화면에 필요 없는 것을 뺀다: 담당공무원 확인사항·처리과정·업무안내·발급 시스템 매뉴얼·서식함 목록
    - 검수 전(reviewed=false) 민원은 넣지 않는다 (틀린 안내가 민원인에게 나가지 않게)
    - 목적은 화면 단순화·용량 절감이지 보안이 아니다 — 편람은 공개 자료이고 bundle.json 도 같은 사이트에 있다 */
-const publicLinks = read("data/public_links.json").links as Record<string, string>;
+const publicLinks = bundle.publicLinks;
 const publicMinwon = minwon
   .filter((m) => m.reviewed)
   .map(({ officerChecks, process, ...m }) => {

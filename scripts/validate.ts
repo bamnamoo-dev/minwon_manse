@@ -127,6 +127,13 @@ if (!Number.isInteger(edition.printedPageOffset) || (edition.printedPageOffset a
   errors.push(`data/edition.json printedPageOffset: 0 이상의 정수여야 함 (${String(edition.printedPageOffset)})`);
 for (const k of ["md", "pdf"] as const) if (!existsSync(join(ROOT, edition[k]))) errors.push(`data/edition.json ${k}: ${edition[k]} 없음`);
 
+/* 규칙 파일의 편람 원문 위치(판별기 근거 문구·원문 보기) */
+const SourceRef = z.object({ title: z.string().min(2), pdfPages: z.array(z.number().int().min(1)).min(1) });
+for (const f of ["data/rules/issuance_years.json", "data/rules/identity.json"]) {
+  const r = SourceRef.safeParse(read(f)._meta?.sourceRef);
+  if (!r.success) errors.push(`${f}: _meta.sourceRef {title, pdfPages} 필요`);
+}
+
 const rules = Rules.safeParse(read("data/rules/issuance_years.json"));
 if (!rules.success) errors.push(`issuance_years.json: ${rules.error.message}`);
 else {

@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
+import { ruleNeeds } from "./judge";
 import type { Bundle, PublicBundle } from "./types";
 
 /* 대국민용 묶음(bundle_public.json) — npm run build-data 로 만든 실제 데이터로 검사 */
@@ -58,5 +59,25 @@ describe("대국민용 묶음", () => {
 
   it("담당자용보다 작다", () => {
     expect(JSON.stringify(pub).length).toBeLessThan(JSON.stringify(full).length * 0.7);
+  });
+
+  it("판별기 근거 원문 쪽이 데이터에 있다 (코드에 쪽 번호를 적지 않음)", () => {
+    for (const src of [pub.rules.source, pub.identity.source, full.rules.source, full.identity.source]) {
+      expect(src.title.length).toBeGreaterThan(1);
+      expect(src.pdfPages.length).toBeGreaterThan(0);
+    }
+  });
+
+  it("담당자 묶음에 안내 주소 복사용 별칭이 있고 대국민 묶음과 같다", () => {
+    expect(full.publicLinks["cert-graduation"]).toBe("M02");
+    expect(pub.links).toEqual(full.publicLinks);
+  });
+});
+
+describe("대국민 판별기 안내 문구 조건", () => {
+  it("재학·재직증명서는 연도 입력이 필요 없다 (해와 달 안내 문구를 보이지 않음)", () => {
+    expect(ruleNeeds(pub.rules.rules.enrollment_ko).needsDate).toBe(false);
+    expect(ruleNeeds(pub.rules.rules.employment).needsDate).toBe(false);
+    expect(ruleNeeds(pub.rules.rules.graduation_ko).needsDate).toBe(true);
   });
 });

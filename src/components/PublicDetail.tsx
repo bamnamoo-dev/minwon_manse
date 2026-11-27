@@ -4,6 +4,7 @@ import { formUrl, pageRange, printedPage, type PublicData } from "../lib/data";
 import type { PublicMinwon } from "../lib/types";
 import { ArrowLeftIcon, DownloadIcon, EyeIcon, FileTextIcon } from "./Icons";
 import { IdentityJudge, IssuanceJudge } from "./Judge";
+import { ruleNeeds } from "../lib/judge";
 import { PageViewer } from "./PageViewer";
 import { DashList, NavyHero, Step } from "./ui";
 
@@ -80,9 +81,7 @@ export function PublicDetail({ data, m }: { data: PublicData; m: PublicMinwon })
                   </select>
                 </label>
               )}
-              <p className="mb-4 break-keep text-[14px] leading-relaxed text-ink-2">
-                졸업(제적·합격·퇴직)한 <b className="font-semibold text-ink">해와 달</b>을 넣으면 발급받을 수 있는 곳을 알려 드립니다. 정확한 연도를 모르면 학교·교육청에 문의해 주세요.
-              </p>
+              <JudgeHint needs={ruleNeeds(data.bundle.rules.rules[ruleId])} />
               <IssuanceJudge key={ruleId} data={data} ruleId={ruleId} forPublic />
             </Step>
           )}
@@ -97,7 +96,7 @@ export function PublicDetail({ data, m }: { data: PublicData; m: PublicMinwon })
           {instant && (
             <Step n={next()} title="누가 신청하나요?">
               <p className="mb-4 break-keep text-[14px] leading-relaxed text-ink-2">방문해서 신청할 때 보여 줘야 하는 신분증과 서류입니다.</p>
-              <IdentityJudge key={m.id} data={data} />
+              <IdentityJudge key={m.id} data={data} forPublic />
             </Step>
           )}
 
@@ -133,6 +132,20 @@ export function PublicDetail({ data, m }: { data: PublicData; m: PublicMinwon })
       {viewer && <PageViewer title={viewer.title} pages={viewer.pages} onClose={() => setViewer(null)} />}
     </div>
   );
+}
+
+/** 판별기 위 안내 — 증명서마다 입력할 것이 다르다(연도 / 신분 / 입력 없음) */
+function JudgeHint({ needs }: { needs: ReturnType<typeof ruleNeeds> }) {
+  const cls = "mb-4 break-keep text-[14px] leading-relaxed text-ink-2";
+  if (needs.needsDate)
+    return (
+      <p className={cls}>
+        졸업(제적·합격·퇴직)한 <b className="font-semibold text-ink">해와 달</b>을 넣으면 발급받을 수 있는 곳을 알려 드립니다. 정확한 연도를 모르면 학교·교육청에 문의해 주세요.
+      </p>
+    );
+  if (needs.statuses.length)
+    return <p className={cls}>해당하는 경우를 고르면 발급받을 수 있는 곳을 알려 드립니다.</p>;
+  return <p className={cls}>아래에서 발급받을 수 있는 곳을 확인하세요.</p>;
 }
 
 function Fact({ label, value, small }: { label: string; value: string; small?: boolean }) {

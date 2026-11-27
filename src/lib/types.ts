@@ -99,11 +99,18 @@ export interface IdentityCase {
   source?: string;
 }
 
+/** 편람 원문 위치 (규칙 파일 _meta.sourceRef) */
+export interface SourceRef {
+  title: string;
+  pdfPages: number[];
+}
+
 export interface IdentityRules {
   basis: string[];
   cases: IdentityCase[];
   unmatched: { case: string; note: string }[];
   reviewed: boolean;
+  source: SourceRef;
 }
 
 /* ───────── 발급 시스템 매뉴얼 (data/manuals) ───────── */
@@ -160,10 +167,12 @@ export interface Bundle {
   builtAt: string;
   minwon: Minwon[];
   guides: Guide[];
-  rules: { channels: Channel[]; rules: Record<string, Rule>; reviewed: boolean };
+  rules: { channels: Channel[]; rules: Record<string, Rule>; reviewed: boolean; source: SourceRef };
   identity: IdentityRules;
   synonyms: Record<string, string[]>;
   manuals: Manuals;
+  /** 대국민 고정 주소 별칭 → 민원 ID (data/public_links.json) */
+  publicLinks: Record<string, string>;
   /** 여러 민원에 공통으로 쓰는 서식(예: 위임장) */
   formsCommon?: Record<string, FormFile>;
   /** 서식함 — public/forms 폴더 전체 */

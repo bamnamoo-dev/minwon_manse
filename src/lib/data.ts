@@ -31,7 +31,11 @@ function load(): Promise<AppData> {
       minwonById: new Map(bundle.minwon.map((m) => [m.id, m])),
       guideById: new Map(bundle.guides.map((g) => [g.id, g])),
       categories: [...new Set(bundle.minwon.map((m) => m.category))],
-    }));
+    }))
+    .catch((e: Error) => {
+      cache = null; // 실패한 결과를 붙잡아 두지 않는다 — 다시 열면 새로 받음
+      throw e;
+    });
   return cache;
 }
 
@@ -90,6 +94,10 @@ function loadPublic(): Promise<PublicData> {
         aliasOf: new Map(Object.entries(bundle.links).map(([alias, id]) => [id, alias])),
         categories: [...new Set(bundle.minwon.map((m) => m.category))],
       };
+    })
+    .catch((e: Error) => {
+      publicCache = null;
+      throw e;
     });
   return publicCache;
 }

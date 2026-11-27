@@ -53,7 +53,8 @@ function PublicPage({ data, route }: { data: PublicData; route: Route }) {
   if (a) {
     const id = a === "m" ? b : data.bundle.links[a];
     const m = id ? data.minwonById.get(id) : undefined;
-    return m ? <PublicDetail data={data} m={m} /> : <PublicNotFound />;
+    // key: 다른 민원으로 바로 넘어가도 앞 민원의 상태(고른 증명서 등)가 남지 않게
+    return m ? <PublicDetail key={m.id} data={data} m={m} /> : <PublicNotFound />;
   }
   const k = route.params.get("k");
   return <PublicHome data={data} q={route.params.get("q") ?? ""} open={k === null ? null : Number(k)} />;
