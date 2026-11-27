@@ -140,7 +140,7 @@ function JudgeHint({ needs }: { needs: ReturnType<typeof ruleNeeds> }) {
   if (needs.needsDate)
     return (
       <p className={cls}>
-        졸업(제적·합격·퇴직)한 <b className="font-semibold text-ink">해와 달</b>을 넣으면 발급받을 수 있는 곳을 알려 드립니다. 정확한 연도를 모르면 학교·교육청에 문의해 주세요.
+        졸업(제적·합격·퇴직)한 <b className="font-semibold text-ink">시기</b>를 누르면 발급받을 수 있는 곳을 알려 드립니다. 시기를 모르면 학교·교육청에 문의해 주세요.
       </p>
     );
   if (needs.statuses.length)

@@ -1,7 +1,11 @@
 import { useMemo, useState, type ReactNode } from "react";
 import type { AppData } from "../lib/data";
 import {
+  datesFromSel,
+  defaultBirthYear,
+  emptyDateSel,
   estimateGraduation,
+  type DateSel,
   fmtYm,
   judgeRule,
   ruleNeeds,
@@ -12,7 +16,7 @@ import {
   type Ym,
 } from "../lib/judge";
 import type { CertStep, Minwon, NeisPage, RuleCell, SystemId } from "../lib/types";
-import { digitsAndAdvance } from "../lib/focus";
+import { DatePicker, inputCls, Stepper } from "./inputs";
 import { ArrowRightIcon } from "./Icons";
 import { Fold, Mark, Seg } from "./ui";
 
@@ -32,7 +36,6 @@ const MARK: Record<Verdict, { sym: string; label: string; cls: string }> = {
   no: { sym: "×", label: "해당 없음", cls: "text-muted" },
 };
 
-const inputCls = "rounded-md border border-line-strong bg-surface px-2.5 py-1.5 text-[15px] text-ink outline-none focus:border-accent focus:ring-2 focus:ring-accent/15";
 
 /** 규칙 칸 → 사람이 읽는 조건 (예: "2003년 2월 이후 졸업") */
 function cond(c: RuleCell | undefined, basis: string): string {
@@ -59,11 +62,11 @@ export function WhereToIssue({ data, m, birthHint }: { data: AppData; m: Minwon;
 
   // null = 아직 직접 안 고침 → ①의 생년월일을 따른다
   const [modePicked, setMode] = useState<"grad" | "birth" | null>(null);
-  const [year, setYear] = useState("");
-  const [month, setMonth] = useState("");
+  // 기준 연월: 시기 구간 버튼 또는 연도 직접 입력 (components/inputs.tsx DatePicker)
+  const [sel, setSel] = useState<DateSel>(emptyDateSel);
   const [birthYearTyped, setBirthYear] = useState<string | null>(null);
   const [birthMonthTyped, setBirthMonth] = useState<string | null>(null);
-  const mode = modePicked ?? (birthHint && !year ? "birth" : "grad");
+  const mode = modePicked ?? (birthHint && !sel.year && sel.band === null ? "birth" : "grad");
   const birthYear = birthYearTyped ?? (birthHint ? String(birthHint.year) : "");
   const birthMonth = birthMonthTyped ?? (birthHint?.month ? String(birthHint.month) : "");
   const fromHint = mode === "birth" && birthYearTyped === null && !!birthHint;
@@ -76,8 +79,8 @@ export function WhereToIssue({ data, m, birthHint }: { data: AppData; m: Minwon;
   const dates: Ym[] = useMemo(() => {
     if (!needs?.needsDate) return [];
     if (mode === "birth") return valid(birthYear) ? estimateGraduation(+birthYear, level, birthMonth ? +birthMonth : undefined) : [];
-    return valid(year) ? [{ year: +year, month: month ? +month : undefined }] : [];
-  }, [needs, mode, birthYear, birthMonth, level, year, month]);
+    return rule ? datesFromSel(rule, sel) : [];
+  }, [needs, mode, birthYear, birthMonth, level, rule, sel]);
 
   const results: CellResult[] = useMemo(
     () => (rule ? judgeRule(rule, channels, { dates, statuses }) : []),
@@ -111,36 +114,20 @@ export function WhereToIssue({ data, m, birthHint }: { data: AppData; m: Minwon;
             ]}
           />
           {mode === "grad" ? (
-            <span className="flex items-center gap-1.5">
-              <input
-                className={inputCls + " w-[5.5rem] tabular-nums"}
-                inputMode="numeric"
-                maxLength={4}
-                placeholder="예: 1998"
-                value={year}
-                onChange={(e) => setYear(digitsAndAdvance(e, 4))}
-                aria-label={`${rule!.basis} 연도`}
-              />
-              년
-              <select className={inputCls} value={month} onChange={(e) => setMonth(e.target.value)} aria-label="월">
-                <option value="">월 모름</option>
-                {Array.from({ length: 12 }, (_, i) => (
-                  <option key={i + 1} value={i + 1}>
-                    {i + 1}월
-                  </option>
-                ))}
-              </select>
-            </span>
+            <div className="w-full">
+              <DatePicker rule={rule!} sel={sel} onChange={setSel} />
+            </div>
           ) : (
             <span className="flex flex-wrap items-center gap-1.5">
-              <input
-                className={inputCls + " w-[5.5rem] tabular-nums"}
-                inputMode="numeric"
-                maxLength={4}
-                placeholder="예: 1980"
+              <Stepper
                 value={birthYear}
-                onChange={(e) => setBirthYear(digitsAndAdvance(e, 4))}
-                aria-label="출생연도"
+                onChange={setBirthYear}
+                start={defaultBirthYear(rule!, level) ?? new Date().getFullYear()}
+                maxLength={4}
+                min={1900}
+                max={2100}
+                label="출생연도"
+                placeholder="연도"
               />
               년생
               <select className={inputCls} value={birthMonth} onChange={(e) => setBirthMonth(e.target.value)} aria-label="출생월">

@@ -90,6 +90,7 @@
   - 월을 모르는데 기준 연도와 같은 해면 반드시 check — 추측해서 ok/no 내지 않는다
 - `src/lib/judge.test.ts` 경계값 테스트. 규칙 JSON을 고치면 `npm test`로 확인
 - 화면: `src/components/Judge.tsx` (IssuanceJudge, IdentityJudge, JudgePage `#/judge`), 민원 상세에 자동 삽입(yearRuleIds 있는 민원)
+- 입력 (2026-11-27): 버튼·경계는 규칙 데이터에서 자동 — `periodBands`(연도표 from/to → 시기 구간 버튼, 구간 대표 연월로 판정), `ageBands`(identity.json subjectAgeMin·Max → 연령대 버튼), `boundaryYears`(월이 필요한 해에만 월 선택), `parseBirthDigits`(생년월일 6·8자리). 공통 부품 `src/components/inputs.tsx`(Stepper − / +, ChoiceButtons, DatePicker). 숫자 칸에 `<input type="number">` 스피너 금지(모바일 안 보임·휠 오조작)
 - 입력값(연도·나이·생년월일)은 컴포넌트 상태에만 — 주소(해시)·localStorage·서버에 넣지 않는다
 
 ## 대국민용 (Phase 6 — 데이터·화면 완료, QR은 하지 않기로 함 2026-11-27)

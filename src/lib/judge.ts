@@ -191,3 +191,143 @@ export function mergeForPublic(results: CellResult[]): CellResult[] {
     return { channel: { ...rs[0].channel, label }, verdict, reason };
   });
 }
+
+/* ---------------- 입력 도우미 (클릭 한 번 판정용) ----------------
+   버튼·경계는 모두 규칙 데이터에서 만든다 — 코드에 나이·연도 숫자를 적지 않는다 */
+
+const ymOf = (v: number): Ym => ({ year: Math.floor(v / 12), month: (v % 12) + 1 });
+
+/** 규칙의 기준 연월 문자열(from/to) 모두 */
+function ruleBounds(rule: Rule): string[] {
+  const out: string[] = [];
+  for (const c of Object.values(rule.cells)) {
+    if (c.from) out.push(c.from);
+    if (c.to) out.push(c.to);
+  }
+  return out;
+}
+
+export interface PeriodBand {
+  /** 버튼 글자 (예: "1982년 2월 ~ 2002년 2월", "2003년 3월부터", "1977년까지") */
+  label: string;
+  /** 이 구간을 대표하는 연월 — 구간 안에서는 판정이 모두 같으므로 이것으로 판정한다 */
+  rep: Ym;
+  /** 구간 첫 달·마지막 달 (월 번호 = 연*12+월-1, 끝이 열려 있으면 undefined) */
+  start?: number;
+  end?: number;
+}
+
+/**
+ * 시기 구간 버튼 — 규칙 칸의 from(그 달부터)·to(그 달까지)로 경계를 잡아 구간을 나눈다.
+ * 경계가 모두 연도뿐(예: "1978")이면 연 단위로 표시한다. 날짜가 필요 없는 규칙이면 빈 배열.
+ */
+export function periodBands(rule: Rule): PeriodBand[] {
+  const cuts = new Set<number>();
+  for (const c of Object.values(rule.cells)) {
+    if (c.from) cuts.add(ymValue(c.from).v);
+    if (c.s === "range" && c.to) cuts.add(ymValue(c.to).v + 1); // to 는 그 달까지 → 다음 달부터 새 구간
+  }
+  const cs = [...cuts].sort((a, b) => a - b);
+  if (!cs.length) return [];
+  const yearOnly = ruleBounds(rule).every((b) => b.length === 4);
+  const f = (v: number) => {
+    const d = ymOf(v);
+    return yearOnly ? `${d.year}년` : `${d.year}년 ${d.month}월`;
+  };
+  const bands: PeriodBand[] = [{ label: `${f(cs[0] - 1)}까지`, rep: ymOf(cs[0] - 1), end: cs[0] - 1 }];
+  for (let i = 1; i < cs.length; i++) bands.push({ label: `${f(cs[i - 1])} ~ ${f(cs[i] - 1)}`, rep: ymOf(cs[i - 1]), start: cs[i - 1], end: cs[i] - 1 });
+  bands.push({ label: `${f(cs.at(-1)!)}부터`, rep: ymOf(cs.at(-1)!), start: cs.at(-1)! });
+  return bands.reverse(); // 최근 구간이 위로 (찾는 사람이 많은 쪽)
+}
+
+/** 월을 알아야 판정이 갈리는 해 — 기준에 월이 있는 연도 (이 해에 월을 모르면 '확인 필요') */
+export function boundaryYears(rule: Rule): number[] {
+  return [...new Set(ruleBounds(rule).filter((b) => ymValue(b).hasMonth).map((b) => Number(b.slice(0, 4))))].sort((a, b) => a - b);
+}
+
+/** 연도 칸이 비어 있을 때 증감 버튼이 시작할 연도 — 규칙의 가장 최근 기준 연도 */
+export function defaultYear(rule: Rule): number | undefined {
+  const ys = ruleBounds(rule).map((b) => Number(b.slice(0, 4)));
+  return ys.length ? Math.max(...ys) : undefined;
+}
+
+/** 출생연도 칸 시작값 — 기준 연도에 졸업했을 나이만큼 앞 (정규 진학 기준) */
+export function defaultBirthYear(rule: Rule, level: SchoolLevel): number | undefined {
+  const y = defaultYear(rule);
+  return y === undefined ? undefined : y - GRAD_OFFSET[level];
+}
+
+/** 기간 입력 상태: 구간 버튼(band) 또는 직접 입력(year·month) */
+export interface DateSel {
+  band: number | null;
+  year: string;
+  month: string;
+}
+export const emptyDateSel: DateSel = { band: null, year: "", month: "" };
+
+const validYear = (s: string) => /^\d{4}$/.test(s) && +s >= 1900 && +s <= 2100;
+
+/** 입력 상태 → 판정에 넣을 연월. 경계 연도가 아니면 월은 판정에 영향이 없으므로 넣지 않는다 */
+export function datesFromSel(rule: Rule, sel: DateSel): Ym[] {
+  if (sel.band !== null) {
+    const b = periodBands(rule)[sel.band];
+    return b ? [b.rep] : [];
+  }
+  if (!validYear(sel.year)) return [];
+  const y = +sel.year;
+  return [{ year: y, month: boundaryYears(rule).includes(y) && sel.month ? +sel.month : undefined }];
+}
+
+/** 입력 상태를 안내 문구용 글자로 (예: "졸업 1982년 2월 ~ 2002년 2월", "졸업 1995년") */
+export function selText(rule: Rule, sel: DateSel): string {
+  const word = rule.basis.replace(/연월|연도/, "");
+  if (sel.band !== null) return `${word} ${periodBands(rule)[sel.band]?.label ?? ""}`;
+  const d = datesFromSel(rule, sel)[0];
+  return d ? `${word} ${d.year}년${d.month ? ` ${d.month}월` : ""}` : "";
+}
+
+export interface AgeBand {
+  /** 버튼 글자 (예: "만 14세 미만", "만 14세 이상") */
+  label: string;
+  min?: number;
+  max?: number;
+  /** 이 구간을 대표하는 나이 — 판정에 쓴다 */
+  rep: number;
+}
+
+/** 연령대 버튼 — 그 방문자 유형의 신원 확인 규칙(subjectAgeMin·Max)에서 경계 나이를 뽑아 나눈다 */
+export function ageBands(rules: IdentityRules, visitor: Visitor): AgeBand[] {
+  const cuts = new Set<number>();
+  for (const c of rules.cases) {
+    if (c.match.visitor !== visitor) continue;
+    if (c.match.subjectAgeMin !== undefined) cuts.add(c.match.subjectAgeMin);
+    if (c.match.subjectAgeMax !== undefined) cuts.add(c.match.subjectAgeMax + 1);
+  }
+  const cs = [...cuts].sort((a, b) => a - b);
+  if (!cs.length) return [];
+  const bands: AgeBand[] = [{ label: `만 ${cs[0]}세 미만`, max: cs[0] - 1, rep: cs[0] - 1 }];
+  for (let i = 1; i < cs.length; i++) bands.push({ label: `만 ${cs[i - 1]}~${cs[i] - 1}세`, min: cs[i - 1], max: cs[i] - 1, rep: cs[i - 1] });
+  bands.push({ label: `만 ${cs.at(-1)}세 이상`, min: cs.at(-1)!, rep: cs.at(-1)! });
+  return bands;
+}
+
+export const inAgeBand = (b: AgeBand, age: number) => (b.min === undefined || age >= b.min) && (b.max === undefined || age <= b.max);
+
+/**
+ * 생년월일 숫자 6자리(YYMMDD) 또는 8자리(YYYYMMDD) → 날짜. 없는 날짜·미래 날짜는 null.
+ * 6자리의 세기: 올해 끝 두 자리 이하면 2000년대, 크면 1900년대 (예: 2026년에 "250101"→2025, "800325"→1980)
+ */
+export function parseBirthDigits(s: string, today = new Date()): { year: number; month: number; day: number } | null {
+  const d = s.replace(/\D/g, "");
+  let year: number;
+  if (d.length === 8) year = +d.slice(0, 4);
+  else if (d.length === 6) {
+    const yy = +d.slice(0, 2);
+    year = (yy <= today.getFullYear() % 100 ? 2000 : 1900) + yy;
+  } else return null;
+  const month = +d.slice(-4, -2);
+  const day = +d.slice(-2);
+  if (month < 1 || month > 12 || day < 1 || day > new Date(year, month, 0).getDate()) return null;
+  if (new Date(year, month - 1, day) > today) return null;
+  return { year, month, day };
+}

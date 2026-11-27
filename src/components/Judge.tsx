@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { digitsAndAdvance } from "../lib/focus";
+import { ChoiceButtons, DatePicker, inputCls, Stepper } from "./inputs";
 import { formUrl, pageRange, printedPage, type AppData, type PublicData } from "../lib/data";
 import {
   estimateGraduation,
@@ -8,6 +8,14 @@ import {
   judgeRule,
   manAge,
   mergeForPublic,
+  datesFromSel,
+  defaultBirthYear,
+  emptyDateSel,
+  selText,
+  type DateSel,
+  ageBands,
+  inAgeBand,
+  parseBirthDigits,
   ruleNeeds,
   type BirthHint,
   type CellResult,
@@ -39,7 +47,6 @@ function SourceNote({ source, children }: { source?: SourceRef; children?: React
   );
 }
 
-const inputCls = "rounded-md border border-line-strong bg-surface px-2.5 py-1.5 text-[15px] text-ink outline-none focus:border-accent focus:ring-2 focus:ring-accent/15";
 
 /* 판별 결과 표시 — 색은 판별 결과에만 쓴다(○ 초록 · △ 노랑 · × 흐림) */
 const VERDICT: Record<Verdict, { label: string; sym: string; cls: string }> = {
@@ -77,11 +84,11 @@ export function IssuanceJudge({
 
   // null = 아직 직접 안 고침 → 신원 확인에서 입력한 생년월일을 따른다
   const [modePicked, setMode] = useState<"direct" | "birth" | null>(null);
-  const [year, setYear] = useState("");
-  const [month, setMonth] = useState("");
+  // 기준 연월: 시기 구간 버튼 또는 연도 직접 입력 (components/inputs.tsx DatePicker)
+  const [sel, setSel] = useState<DateSel>(emptyDateSel);
   const [birthYearTyped, setBirthYear] = useState<string | null>(null);
   const [birthMonthTyped, setBirthMonth] = useState<string | null>(null);
-  const mode = modePicked ?? (birthHint && !year ? "birth" : "direct");
+  const mode = modePicked ?? (birthHint && !sel.year && sel.band === null ? "birth" : "direct");
   const birthYear = birthYearTyped ?? (birthHint ? String(birthHint.year) : "");
   const birthMonth = birthMonthTyped ?? (birthHint?.month ? String(birthHint.month) : "");
   const [level, setLevel] = useState<SchoolLevel>("고");
@@ -97,8 +104,8 @@ export function IssuanceJudge({
     if (mode === "birth" && canEstimate) {
       return validYear(birthYear) ? estimateGraduation(+birthYear, level, birthMonth ? +birthMonth : undefined) : [];
     }
-    return validYear(year) ? [{ year: +year, month: month ? +month : undefined }] : [];
-  }, [needs.needsDate, mode, canEstimate, birthYear, birthMonth, level, year, month]);
+    return datesFromSel(rule, sel);
+  }, [needs.needsDate, mode, canEstimate, birthYear, birthMonth, level, rule, sel]);
 
   const results = useMemo(() => {
     const r = judgeRule(rule, channels, { dates, statuses });
@@ -109,9 +116,11 @@ export function IssuanceJudge({
   const basisText =
     dates.length === 0
       ? statuses.join("·") || ""
-      : dates.length === 1
-        ? `${rule.basis.replace(/연월|연도/, "")} ${dates[0].year}년${dates[0].month ? ` ${dates[0].month}월` : ""}`
-        : `${level}졸 추정 ${dates.map((d) => d.year).join(" 또는 ")}년 2월`;
+      : mode === "direct" || !canEstimate
+        ? selText(rule, sel)
+        : dates.length === 1
+          ? `${rule.basis.replace(/연월|연도/, "")} ${dates[0].year}년 ${dates[0].month}월 (${level}졸 추정)`
+          : `${level}졸 추정 ${dates.map((d) => d.year).join(" 또는 ")}년 2월`;
 
   const message = guideMessage(rule, results, basisText);
   const copy = async () => {
@@ -141,6 +150,7 @@ export function IssuanceJudge({
             onChange={(e) => {
               setPickedId(e.target.value);
               setStatuses([]);
+              setSel(emptyDateSel); // 구간 버튼은 증명서마다 다르다
             }}
           >
             {[...groups].map(([g, ids]) => (
@@ -175,42 +185,19 @@ export function IssuanceJudge({
             )}
           </div>
           {mode === "direct" || !canEstimate ? (
-            <div className="flex flex-wrap items-center gap-1.5">
-              <input
-                className={inputCls + " w-[5.5rem] tabular-nums"}
-                inputMode="numeric"
-                maxLength={4}
-                placeholder="예: 1995"
-                value={year}
-                onChange={(e) => setYear(digitsAndAdvance(e, 4))}
-                aria-label={`${rule.basis} — 연도`}
-              />
-              년
-              {rule.basis.includes("월") && (
-                <>
-                  <select className={inputCls} value={month} onChange={(e) => setMonth(e.target.value)} aria-label="월">
-                    <option value="">월 모름</option>
-                    {Array.from({ length: 12 }, (_, i) => (
-                      <option key={i + 1} value={i + 1}>
-                        {i + 1}월
-                      </option>
-                    ))}
-                  </select>
-                  <span className="ml-1 text-[13px] text-muted">졸업은 보통 2월</span>
-                </>
-              )}
-            </div>
+            <DatePicker rule={rule} sel={sel} onChange={setSel} big={forPublic} />
           ) : (
             <div>
               <div className="flex flex-wrap items-center gap-1.5">
-                <input
-                  className={inputCls + " w-[5.5rem] tabular-nums"}
-                  inputMode="numeric"
-                  maxLength={4}
-                  placeholder="예: 1975"
+                <Stepper
                   value={birthYear}
-                  onChange={(e) => setBirthYear(digitsAndAdvance(e, 4))}
-                  aria-label="출생연도"
+                  onChange={setBirthYear}
+                  start={defaultBirthYear(rule, level) ?? new Date().getFullYear()}
+                  maxLength={4}
+                  min={1900}
+                  max={2100}
+                  label="출생연도"
+                  placeholder="연도"
                 />
                 년생
                 <select className={inputCls} value={birthMonth} onChange={(e) => setBirthMonth(e.target.value)} aria-label="출생월">
@@ -320,23 +307,47 @@ function ResultList({ results, hasInput }: { results: CellResult[]; hasInput: bo
 /** forPublic(대국민용): 위임장 서식을 PDF 먼저(휴대폰에서 바로 보기), HWP는 뒤로 */
 export function IdentityJudge({ data, onBirth, forPublic = false }: { data: JudgeData; onBirth?: (b: BirthHint | null) => void; forPublic?: boolean }) {
   const rules = data.bundle.identity;
-  const [visitor, setVisitor] = useState<Visitor>("self");
+  const [visitor, setVisitorRaw] = useState<Visitor>("self");
+  // 대상자 나이는 셋 중 하나로: 연령대 버튼(band) / 생년월일 6·8자리(birth) / 만 나이(age, − + 버튼)
+  // 하나를 고르면 나머지는 비운다 (값이 서로 어긋나지 않게)
+  const [band, setBand] = useState<number | null>(null);
+  const [birth, setBirth] = useState("");
   const [age, setAge] = useState("");
-  const [by, setBy] = useState("");
-  const [bm, setBm] = useState("");
-  const [bd, setBd] = useState("");
 
-  // 생년월일·만 나이 두 칸을 함께 둔다. 생년월일을 다 넣으면 그걸로 만 나이를 계산(만 나이 칸에 자동 표시),
-  // 만 나이를 직접 치면 생년월일 칸은 비운다(두 값이 어긋나지 않게)
-  const okYear = (s: string) => /^\d{4}$/.test(s) && +s >= 1900 && +s <= 2100;
-  const okMonth = (s: string) => /^\d{1,2}$/.test(s) && +s >= 1 && +s <= 12;
-  const birthAge = useMemo(() => {
-    if (!okYear(by) || !okMonth(bm) || !/^\d{1,2}$/.test(bd) || +bd < 1 || +bd > 31) return undefined;
-    return manAge({ year: +by, month: +bm, day: +bd });
-  }, [by, bm, bd]);
-  const ageNum = birthAge ?? (/^\d{1,3}$/.test(age) ? +age : undefined);
+  const bands = useMemo(() => (rules ? ageBands(rules, visitor) : []), [rules, visitor]);
+  const parsed = useMemo(() => parseBirthDigits(birth), [birth]);
+  const birthAge = parsed ? manAge(parsed) : undefined;
+  const ageNum = band !== null ? bands[band]?.rep : (birthAge ?? (/^\d{1,3}$/.test(age) ? +age : undefined));
+  const activeBand = band ?? (ageNum === undefined ? null : bands.findIndex((b) => inAgeBand(b, ageNum)));
 
-  const emit = (y: string, mo: string) => onBirth?.(okYear(y) ? { year: +y, month: okMonth(mo) ? +mo : undefined } : null);
+  const setVisitor = (v: Visitor) => {
+    setVisitorRaw(v);
+    setBand(null); // 방문자마다 연령대 경계가 다르다 — 직접 넣은 생년월일·나이는 그대로 둔다
+  };
+  const pickBand = (i: number | null) => {
+    setBand(i);
+    setAge("");
+    if (birth) {
+      setBirth("");
+      onBirth?.(null);
+    }
+  };
+  const typeAge = (v: string) => {
+    setBand(null);
+    setAge(v);
+    if (birth) {
+      setBirth("");
+      onBirth?.(null);
+    }
+  };
+  const typeBirth = (v: string) => {
+    const d = v.replace(/\D/g, "").slice(0, 8);
+    setBirth(d);
+    setBand(null);
+    setAge("");
+    const p = parseBirthDigits(d);
+    onBirth?.(p ? { year: p.year, month: p.month } : null);
+  };
 
   // (이전 버전 데이터가 캐시에 남아 있으면 규칙이 없을 수 있음 → 화면을 깨뜨리지 않고 숨김)
   if (!rules) return null;
@@ -347,6 +358,45 @@ export function IdentityJudge({ data, onBirth, forPublic = false }: { data: Judg
     ["guardian", "부모(법정대리인)"],
     ["proxy", "그 밖의 대리인"],
   ];
+  const badBirth = (birth.length === 6 || birth.length === 8) && !parsed;
+
+  const exact = (
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-2 text-[14px]">
+      <label className="flex items-center gap-1.5">
+        <span className="text-muted">생년월일</span>
+        <input
+          className={inputCls + " w-[7.5rem] tabular-nums"}
+          inputMode="numeric"
+          maxLength={8}
+          placeholder="예: 800325"
+          value={birth}
+          onChange={(e) => typeBirth(e.target.value)}
+          aria-label="생년월일 숫자 6자리 또는 8자리"
+        />
+      </label>
+      <span className="text-muted">또는</span>
+      <span className="flex items-center gap-1.5">
+        만
+        <Stepper
+          value={birthAge !== undefined ? String(birthAge) : age}
+          onChange={typeAge}
+          start={bands[1]?.min ?? bands[0]?.rep ?? 0}
+          maxLength={3}
+          max={130}
+          label="만 나이"
+          placeholder="나이"
+          big={forPublic}
+        />
+        세
+      </span>
+      {parsed && (
+        <span className="w-full text-[13px] text-accent-ink">
+          → {parsed.year}년 {parsed.month}월 {parsed.day}일생 · 만 {birthAge}세
+        </span>
+      )}
+      {badBirth && <span className="w-full text-[13px] text-amber-800">날짜를 다시 확인해 주세요 (예: 800325 또는 19800325)</span>}
+    </div>
+  );
 
   return (
     <div className="space-y-4 text-ink">
@@ -365,72 +415,23 @@ export function IdentityJudge({ data, onBirth, forPublic = false }: { data: Judg
           </button>
         ))}
       </div>
-      <div className="flex flex-wrap items-center gap-x-1.5 gap-y-2">
-        <span className="mr-1 text-sm text-muted">증명서 대상자</span>
-        <span className="flex items-center gap-1">
-          <input
-            className={inputCls + " w-[4.6rem] tabular-nums"}
-            inputMode="numeric"
-            maxLength={4}
-            placeholder="1980"
-            value={by}
-            onChange={(e) => {
-              const v = digitsAndAdvance(e, 4);
-              setBy(v);
-              emit(v, bm);
-            }}
-            aria-label="생년"
-          />
-          년
-          <input
-            className={inputCls + " w-12 tabular-nums"}
-            inputMode="numeric"
-            maxLength={2}
-            placeholder="3"
-            value={bm}
-            onChange={(e) => {
-              const v = digitsAndAdvance(e, +e.currentTarget.value.replace(/\D/g, "")[0] > 1 ? 1 : 2);
-              setBm(v);
-              emit(by, v);
-            }}
-            aria-label="생월"
-          />
-          월
-          <input
-            className={inputCls + " w-12 tabular-nums"}
-            inputMode="numeric"
-            maxLength={2}
-            placeholder="25"
-            value={bd}
-            onChange={(e) => setBd(e.target.value.replace(/\D/g, "").slice(0, 2))}
-            aria-label="생일"
-          />
-          일
-        </span>
-        <span className="mx-2 text-sm text-muted">또는</span>
-        <span className="flex items-center gap-1">
-          만
-          <input
-            className={inputCls + ` w-16 tabular-nums ${birthAge !== undefined ? "bg-accent-soft font-semibold text-accent-ink" : ""}`}
-            inputMode="numeric"
-            maxLength={3}
-            placeholder="16"
-            value={birthAge !== undefined ? String(birthAge) : age}
-            onChange={(e) => {
-              setAge(e.target.value.replace(/\D/g, "").slice(0, 3));
-              if (by || bm || bd) {
-                setBy("");
-                setBm("");
-                setBd("");
-                emit("", "");
-              }
-            }}
-            onFocus={(e) => e.currentTarget.select()}
-            title={birthAge !== undefined ? "생년월일로 계산한 만 나이 — 직접 고치면 생년월일 칸은 비워집니다" : undefined}
-            aria-label="만 나이"
-          />
-          세
-        </span>
+
+      <div className="space-y-3">
+        {bands.length > 0 && (
+          <div className={forPublic ? "" : "flex flex-wrap items-center gap-x-3 gap-y-2"}>
+            {forPublic ? <p className="mb-2 text-[14px] text-ink-2">증명서를 받을 사람(대상자)의 나이</p> : <span className="text-sm text-muted">증명서 대상자</span>}
+            <ChoiceButtons label="증명서 대상자 나이" options={bands.map((b) => b.label)} active={activeBand !== -1 ? activeBand : null} onPick={pickBand} big={forPublic} />
+          </div>
+        )}
+        {forPublic ? (
+          // 휴대폰: 연령대 버튼만 크게, 정확한 입력은 접어 둔다
+          <details className="text-[14px]" open={!!birth || !!age}>
+            <summary className="cursor-pointer text-muted">생일 전후라 만 나이가 헷갈릴 때</summary>
+            <div className="mt-3">{exact}</div>
+          </details>
+        ) : (
+          exact
+        )}
       </div>
 
       {res &&

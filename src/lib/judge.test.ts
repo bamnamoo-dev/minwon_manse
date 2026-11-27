@@ -1,7 +1,23 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
-import { estimateGraduation, judgeIdentity, judgeRule, manAge, mergeForPublic, type JudgeInput } from "./judge";
+import {
+  ageBands,
+  boundaryYears,
+  datesFromSel,
+  defaultYear,
+  emptyDateSel,
+  estimateGraduation,
+  inAgeBand,
+  judgeIdentity,
+  judgeRule,
+  manAge,
+  mergeForPublic,
+  parseBirthDigits,
+  periodBands,
+  type JudgeInput,
+  type Ym,
+} from "./judge";
 import type { Bundle } from "./types";
 
 let b: Bundle;
@@ -175,5 +191,113 @@ describe("대국민 화면: 같은 창구 묶기 (mergeForPublic)", () => {
   });
   it("묶이지 않는 경로는 그대로", () => {
     expect(pub(at(1960, 2))["무인민원발급기"]).toBe("no");
+  });
+});
+
+describe("생년월일 숫자 6·8자리", () => {
+  const today = new Date(2026, 10, 27); // 2026-11-27
+  it("8자리", () => {
+    expect(parseBirthDigits("19800325", today)).toEqual({ year: 1980, month: 3, day: 25 });
+  });
+  it("6자리 — 올해 끝 두 자리 이하는 2000년대, 크면 1900년대", () => {
+    expect(parseBirthDigits("800325", today)).toEqual({ year: 1980, month: 3, day: 25 });
+    expect(parseBirthDigits("050101", today)).toEqual({ year: 2005, month: 1, day: 1 });
+    expect(parseBirthDigits("260101", today)).toEqual({ year: 2026, month: 1, day: 1 });
+    expect(parseBirthDigits("271231", today)).toEqual({ year: 1927, month: 12, day: 31 });
+  });
+  it("없는 날짜·미래·자릿수 오류는 null", () => {
+    expect(parseBirthDigits("801332", today)).toBeNull();
+    expect(parseBirthDigits("800230", today)).toBeNull();
+    expect(parseBirthDigits("19000229", today)).toBeNull(); // 1900년은 윤년 아님
+    expect(parseBirthDigits("20000229", today)).toEqual({ year: 2000, month: 2, day: 29 });
+    expect(parseBirthDigits("20301231", today)).toBeNull();
+    expect(parseBirthDigits("8003", today)).toBeNull();
+    expect(parseBirthDigits("1980032", today)).toBeNull();
+  });
+  it("만 나이 계산과 이어짐 (생일 전후)", () => {
+    expect(manAge(parseBirthDigits("19801127", today)!, today)).toBe(46);
+    expect(manAge(parseBirthDigits("19801128", today)!, today)).toBe(45);
+  });
+});
+
+describe("연령대 버튼 (identity.json 에서 자동)", () => {
+  it("방문자마다 경계 나이로 나뉜다", () => {
+    expect(ageBands(b.identity, "self").map((x) => x.label)).toEqual(["만 14세 미만", "만 14세 이상"]);
+    expect(ageBands(b.identity, "guardian").map((x) => x.label)).toEqual(["만 19세 미만", "만 19세 이상"]);
+    expect(ageBands(b.identity, "proxy").map((x) => x.label)).toEqual(["만 14세 미만", "만 14세 이상"]);
+  });
+  it("버튼의 대표 나이로 판정한 결과 = 그 구간 끝 나이로 판정한 결과", () => {
+    for (const v of ["self", "guardian", "proxy"] as const) {
+      for (const band of ageBands(b.identity, v)) {
+        const at = (age: number) => {
+          const r = judgeIdentity(b.identity, v, age);
+          return r.matched ? r.case.id : "unmatched";
+        };
+        expect(inAgeBand(band, band.rep)).toBe(true);
+        expect(at(band.rep), `${v} ${band.label}`).toBe(at(band.max ?? band.rep + 60));
+        expect(at(band.rep), `${v} ${band.label}`).toBe(at(band.min ?? 0));
+      }
+    }
+  });
+});
+
+describe("시기 구간 버튼 (issuance_years.json 에서 자동)", () => {
+  const verdicts = (ruleId: string, d: Ym) =>
+    Object.fromEntries(judgeRule(b.rules.rules[ruleId], b.rules.channels, { dates: [d], statuses: [] }).map((x) => [x.channel.id, x.verdict]));
+  const ym = (v: number): Ym => ({ year: Math.floor(v / 12), month: (v % 12) + 1 });
+
+  it("졸업증명서: 경계 1951-02 · 1982-02 · 2002-02(까지) → 4구간, 최근이 위", () => {
+    expect(periodBands(b.rules.rules.graduation_ko).map((x) => x.label)).toEqual([
+      "2002년 3월부터",
+      "1982년 2월 ~ 2002년 2월",
+      "1951년 2월 ~ 1982년 1월",
+      "1951년 1월까지",
+    ]);
+  });
+  it("연도만 있는 규칙(검정고시 1978)은 연 단위", () => {
+    expect(periodBands(b.rules.rules.ged_pass_ko).map((x) => x.label)).toEqual(["1978년부터", "1977년까지"]);
+  });
+  it("날짜가 필요 없는 규칙은 버튼 없음", () => {
+    expect(periodBands(b.rules.rules.enrollment_ko)).toEqual([]);
+  });
+  it("모든 규칙·모든 구간: 구간 첫 달과 마지막 달의 판정이 같고, '확인 필요'가 나오지 않는다", () => {
+    for (const [id, rule] of Object.entries(b.rules.rules)) {
+      for (const band of periodBands(rule)) {
+        const first = band.start ?? band.end! - 120;
+        const last = band.end ?? band.start! + 120;
+        const a = verdicts(id, ym(first));
+        expect(verdicts(id, band.rep), `${id} ${band.label} 대표`).toEqual(a);
+        expect(verdicts(id, ym(last)), `${id} ${band.label} 끝`).toEqual(a);
+        // 날짜로 정해지는 칸(from·range)은 구간을 고르면 반드시 확정된다 (△·학교별 칸은 원래 '확인 필요')
+        const dated = Object.entries(rule.cells).filter(([, c]) => c.s === "from" || c.s === "range").map(([ch]) => ch);
+        for (const ch of dated) expect(a[ch], `${id} ${band.label} ${ch}`).not.toBe("check");
+      }
+    }
+  });
+});
+
+describe("연도 직접 입력: 경계 연도에서만 월을 묻는다", () => {
+  const rule = () => b.rules.rules.graduation_ko;
+  it("경계 연도 목록", () => {
+    expect(boundaryYears(rule())).toEqual([1951, 1982, 2002]);
+    expect(boundaryYears(b.rules.rules.ged_pass_ko)).toEqual([]); // 연도만 있는 기준은 월 불필요
+  });
+  it("경계 연도인데 월을 안 고르면 '확인 필요' 유지", () => {
+    const d = datesFromSel(rule(), { band: null, year: "1982", month: "" });
+    expect(d).toEqual([{ year: 1982, month: undefined }]);
+    expect(run("graduation_ko", { dates: d }).neis).toBe("check");
+  });
+  it("경계 연도에서 월을 고르면 확정", () => {
+    expect(run("graduation_ko", { dates: datesFromSel(rule(), { band: null, year: "1982", month: "2" }) }).neis).toBe("ok");
+    expect(run("graduation_ko", { dates: datesFromSel(rule(), { band: null, year: "1982", month: "1" }) }).neis).toBe("no");
+  });
+  it("경계 연도가 아니면 남아 있는 월은 무시 (판정에 영향 없음)", () => {
+    expect(datesFromSel(rule(), { band: null, year: "1995", month: "7" })).toEqual([{ year: 1995, month: undefined }]);
+  });
+  it("구간 버튼을 고르면 대표 연월로", () => {
+    expect(datesFromSel(rule(), { ...emptyDateSel, band: 0 })).toEqual([{ year: 2002, month: 3 }]);
+  });
+  it("빈 칸 증감 시작 연도 = 가장 최근 기준 연도", () => {
+    expect(defaultYear(rule())).toBe(2002);
   });
 });
