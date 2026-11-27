@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { GuideDetail } from "./components/GuideDetail";
 import { FormsPage } from "./components/FormsPage";
-import { CompassIcon, FileTextIcon, SearchIcon } from "./components/Icons";
+import { CompassIcon, FileTextIcon, PhoneIcon, SearchIcon } from "./components/Icons";
 import { JudgePage } from "./components/Judge";
 import { MinwonDetail } from "./components/MinwonDetail";
 import { PublicApp } from "./components/Public";
@@ -47,6 +47,11 @@ function StaffApp({ route }: { route: Route }) {
             <NavLink href="#/forms" active={isForms} icon={<FileTextIcon size={14} />}>
               <span className="sm:hidden">서식</span>
               <span className="hidden sm:inline">서식함</span>
+            </NavLink>
+            {/* 민원인(대국민) 화면 — 새 탭으로 (담당자 화면은 그대로 두고 민원인에게 보이는 모습 확인) */}
+            {/* 휴대폰 폭에서는 머리글이 넘치지 않게 아이콘만 */}
+            <NavLink href="#/public" active={false} newTab icon={<PhoneIcon size={14} />} label="민원인 화면 (새 탭)">
+              <span className="hidden sm:inline">민원인 화면</span>
             </NavLink>
           </nav>
           {data && <span className="ml-2 hidden text-xs text-white/50 lg:inline">{data.bundle.version}</span>}
@@ -110,12 +115,30 @@ function NotFound() {
   );
 }
 
-function NavLink({ href, active, icon, children }: { href: string; active: boolean; icon: ReactNode; children: ReactNode }) {
+function NavLink({
+  href,
+  active,
+  icon,
+  newTab,
+  label,
+  children,
+}: {
+  href: string;
+  active: boolean;
+  icon: ReactNode;
+  newTab?: boolean;
+  label?: string;
+  children: ReactNode;
+}) {
   return (
     <a
       href={href}
+      aria-label={label}
+      target={newTab ? "_blank" : undefined}
+      rel={newTab ? "noopener" : undefined}
+      title={newTab ? "새 탭에서 열림" : undefined}
       aria-current={active ? "page" : undefined}
-      className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 transition-colors ${
+      className={`inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 transition-colors sm:px-3 ${
         active ? "bg-white/12 font-semibold text-white" : "text-white/75 hover:bg-white/8 hover:text-white"
       }`}
     >

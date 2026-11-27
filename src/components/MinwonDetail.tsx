@@ -4,7 +4,7 @@ import { formUrl, hasIssueStep, pageRange, printedPage } from "../lib/data";
 import { lastSearchHash } from "../lib/router";
 import type { BirthHint } from "../lib/judge";
 import type { Minwon } from "../lib/types";
-import { ArrowLeftIcon, ArrowRightIcon, CheckIcon, CopyIcon, DownloadIcon, EyeIcon, FileTextIcon, PrinterIcon } from "./Icons";
+import { ArrowLeftIcon, ArrowRightIcon, CheckIcon, CopyIcon, DownloadIcon, EyeIcon, FileTextIcon, PrinterIcon, PhoneIcon } from "./Icons";
 import { WhereToIssue } from "./Issue";
 import { IdentityJudge } from "./Judge";
 import { PageViewer } from "./PageViewer";
@@ -212,6 +212,18 @@ function PublicLinkCopy({ data, id }: { data: AppData; id: string }) {
     }
   };
   return (
+    <>
+    {/* 이 민원의 민원인(대국민) 화면 — 새 탭 */}
+    <a
+      href={`#/public/${alias}`}
+      target="_blank"
+      rel="noopener"
+      title="민원인에게 보이는 화면 (새 탭)"
+      className="inline-flex items-center gap-1 text-[13px] text-white/75 underline decoration-white/30 underline-offset-[3px] hover:text-white"
+    >
+      <PhoneIcon size={13} />
+      민원인 화면
+    </a>
     <button
       type="button"
       onClick={copy}
@@ -221,6 +233,7 @@ function PublicLinkCopy({ data, id }: { data: AppData; id: string }) {
       {copied ? <CheckIcon size={13} /> : <CopyIcon size={13} />}
       {copied ? "복사됨" : "안내 주소 복사"}
     </button>
+    </>
   );
 }
 
@@ -235,7 +248,7 @@ const docNote = (m: Minwon) => (m.documentsSource && m.documentsSource !== "요�
 export function BackLink() {
   // 마지막 검색어·분류를 유지한 채 검색 화면으로
   return (
-    <a href={lastSearchHash()} className="no-print -ml-1 inline-flex items-center gap-1 text-[13px] font-medium text-white/75 hover:text-white">
+    <a href={lastSearchHash()} className="no-print -ml-1 inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-[13px] font-medium text-white/75 hover:text-white">
       <ArrowLeftIcon size={15} />
       검색으로
     </a>

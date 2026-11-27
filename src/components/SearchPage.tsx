@@ -340,7 +340,8 @@ function Guides({ guides }: { guides: Guide[] }) {
         <h2 className="text-[17px] font-bold text-ink">업무안내</h2>
         <span className="text-xs text-muted">편람 II·III·IV·VI장</span>
       </div>
-      <div className="no-scrollbar mb-2 flex gap-1.5 overflow-x-auto text-[12.5px]">
+      {/* 장 이름이 길어도 잘리지 않게 줄바꿈 (옆으로 밀면 마지막 탭이 잘려 보였음) */}
+      <div className="mb-2 flex flex-wrap gap-1.5 text-[12.5px]">
         {chapters.map((c) => (
           <button
             key={c}
