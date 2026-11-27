@@ -52,7 +52,8 @@ const Cell = z.object({
 });
 const Rules = z.object({
   // publicLabel: 대국민 화면에 보일 이름 — 같은 이름끼리 한 줄로 묶어 보여 준다(예: NEIS·증명발급시스템 → 학교·교육청 방문)
-  channels: z.array(z.object({ id: z.string(), label: z.string(), group: z.string(), publicLabel: z.string().min(1) })),
+  // url: 바로가기(편람에 적힌 주소만, 예: 정부24 www.gov.kr) — 결과가 「가능」일 때 링크로 보인다
+  channels: z.array(z.object({ id: z.string(), label: z.string(), group: z.string(), publicLabel: z.string().min(1), url: z.string().regex(/^https:\/\//).optional() })),
   rules: z.record(z.string(), z.object({
     label: z.string(), group: z.string(), basis: z.string(),
     minwonIds: z.array(z.string()),

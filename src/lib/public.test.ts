@@ -93,6 +93,15 @@ describe("담당자 검수 메모는 민원인 화면에 나가지 않는다", (
   });
 });
 
+describe("위임장 서식 링크 조건 (데이터)", () => {
+  it("부모가 성인 자녀를 대리할 때도 필요 서류에 위임장이 있다 → 서식 링크를 보여야 함", () => {
+    const name = full.formsCommon?.["위임장"]?.name ?? "";
+    expect(name).toBe("위임장");
+    const adult = full.identity.cases.find((c) => c.match.visitor === "guardian" && c.match.subjectAgeMin !== undefined);
+    expect(adult?.documents.some((d) => d.includes(name))).toBe(true);
+  });
+});
+
 describe("대국민 판별기 안내 문구 조건", () => {
   it("재학·재직증명서는 연도 입력이 필요 없다 (해와 달 안내 문구를 보이지 않음)", () => {
     expect(ruleNeeds(pub.rules.rules.enrollment_ko).needsDate).toBe(false);

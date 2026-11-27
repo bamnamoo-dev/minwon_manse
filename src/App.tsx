@@ -8,6 +8,7 @@ import { PublicApp } from "./components/Public";
 import { SearchPage } from "./components/SearchPage";
 import { useAppData, type AppData } from "./lib/data";
 import { useRoute, type Route } from "./lib/router";
+import { useTitle } from "./lib/title";
 
 export default function App() {
   const route = useRoute();
@@ -19,6 +20,7 @@ export default function App() {
 /** 담당자용(행정실 PC) */
 function StaffApp({ route }: { route: Route }) {
   const { data, error } = useAppData();
+  useTitle(staffTitle(data, route));
   const section = route.path[0] ?? "";
   const isJudge = section === "judge";
   const isForms = section === "forms";
@@ -79,6 +81,22 @@ function Page({ data, route }: { data: AppData; route: Route }) {
     return g ? <GuideDetail g={g} /> : <NotFound />;
   }
   return <SearchPage key="search" data={data} q={route.params.get("q") ?? ""} cat={route.params.get("c") ?? ""} />;
+}
+
+/** 탭 제목: 「졸업증명서 — 민원만세」 (검색어는 넣지 않는다) */
+function staffTitle(data: AppData | undefined, route: Route): string {
+  const [kind, id] = route.path;
+  const name =
+    kind === "m"
+      ? data?.minwonById.get(id)?.title.replace(/ 신청$/, "")
+      : kind === "g"
+        ? data?.guideById.get(id)?.title
+        : kind === "judge"
+          ? "발급 경로 판별기"
+          : kind === "forms"
+            ? "서식함"
+            : undefined;
+  return name ? `${name} — 민원만세` : "민원만세 — 민원 검색";
 }
 
 function NotFound() {

@@ -32,12 +32,13 @@ import { DashList, NavyHero, Seg, Step } from "./ui";
 /* 입력값(연도·나이)은 이 컴포넌트 상태에만 있고 주소·저장소·서버로 보내지 않는다. */
 
 /** 판별 근거 — 편람 원문 위치(규칙 파일 _meta.sourceRef, 판이 바뀌면 데이터만 고침) + 원문 보기 */
-function SourceNote({ source, children }: { source?: SourceRef; children?: ReactNode }) {
+/** forPublic: 민원인에게는 인쇄 쪽만 (PDF 물리 쪽은 담당자용) */
+function SourceNote({ source, forPublic = false, children }: { source?: SourceRef; forPublic?: boolean; children?: ReactNode }) {
   const [open, setOpen] = useState(false);
   if (!source) return <div className="text-xs leading-relaxed text-muted">{children}</div>;
   return (
     <div className="text-xs leading-relaxed text-muted">
-      근거: 민원편람 {pageRange(source.pdfPages)}쪽(인쇄 {pageRange(source.pdfPages.map(printedPage))}쪽) 「{source.title}」{" "}
+      근거: 민원편람 {forPublic ? `${pageRange(source.pdfPages.map(printedPage))}쪽` : `${pageRange(source.pdfPages)}쪽(인쇄 ${pageRange(source.pdfPages.map(printedPage))}쪽)`} 「{source.title}」{" "}
       <button type="button" onClick={() => setOpen(true)} className="link-quiet no-print">
         원문 보기
       </button>
@@ -276,7 +277,7 @@ export function IssuanceJudge({
       )}
 
       {rule.notes.length > 0 && <DashList items={rule.notes} />}
-      <SourceNote source={data.bundle.rules.source}>
+      <SourceNote source={data.bundle.rules.source} forPublic={forPublic}>
         {" "}· 입력한 연도는 저장되지 않습니다
         {!reviewed && " · 규칙 검수 전"}
       </SourceNote>
@@ -298,6 +299,11 @@ function ResultList({ results, hasInput }: { results: CellResult[]; hasInput: bo
             <span className="min-w-0 flex-1">
               <span className={`text-[15px] font-semibold ${dim ? "text-muted" : "text-ink"}`}>{r.channel.label}</span>
               <span className={`mt-0.5 block text-[13px] leading-relaxed ${dim ? "text-muted" : "text-ink-2"}`}>{r.reason}</span>
+              {r.verdict === "ok" && r.channel.url && (
+                <a href={r.channel.url} target="_blank" rel="noreferrer" className="link-strong mt-1 text-[13px]">
+                  {new URL(r.channel.url).host} 열기 ↗
+                </a>
+              )}
             </span>
             <span className={`shrink-0 text-[13px] font-semibold ${v.cls}`}>{v.label}</span>
           </li>
@@ -461,7 +467,7 @@ export function IdentityJudge({ data, onBirth, forPublic = false }: { data: Judg
         ) : (
           <div className="border-l-2 border-amber-600 pl-3.5 text-[15px] text-ink">△ {res.note}</div>
         ))}
-      {visitor === "proxy" && proxyForm && (
+      {proxyForm && (visitor === "proxy" || (res?.matched && res.case.documents.some((d) => d.includes(proxyForm.name)))) && (
         <p className="flex flex-wrap items-baseline gap-x-3 text-[13px] text-ink-2">
           {proxyForm.name} 서식
           {forPublic ? (
@@ -487,7 +493,7 @@ export function IdentityJudge({ data, onBirth, forPublic = false }: { data: Judg
           )}
         </p>
       )}
-      <SourceNote source={rules.source}>
+      <SourceNote source={rules.source} forPublic={forPublic}>
         {" "}· 대리인 위임장은 「민원 처리에 관한 법률 시행규칙」 별지 제3호 서식
         {!rules.reviewed && " · 규칙 검수 전"}
       </SourceNote>

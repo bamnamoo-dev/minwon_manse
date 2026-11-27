@@ -15,6 +15,7 @@ import {
   mergeForPublic,
   parseBirthDigits,
   periodBands,
+  withYear,
   type JudgeInput,
   type Ym,
 } from "./judge";
@@ -302,6 +303,15 @@ describe("연도 직접 입력: 경계 연도에서만 월을 묻는다", () => 
   });
   it("구간 버튼을 고르면 대표 연월로", () => {
     expect(datesFromSel(rule(), { ...emptyDateSel, band: 0 })).toEqual([{ year: 2002, month: 3 }]);
+  });
+  it("연도를 바꾸면 고른 월은 비워진다 — 이어지는 경계 연도(2002→2003)에서 앞 해의 월로 판정되지 않게", () => {
+    const rec = b.rules.rules.record_ko;
+    expect(boundaryYears(rec)).toEqual(expect.arrayContaining([2002, 2003]));
+    const s1 = { band: null, year: "2002", month: "1" };
+    const s2 = withYear(s1, "2003");
+    expect(s2.month).toBe("");
+    expect(datesFromSel(rec, s2)).toEqual([{ year: 2003, month: undefined }]);
+    expect(withYear(s1, "2002").month).toBe("1"); // 같은 연도면 그대로
   });
   it("빈 칸 증감 시작 연도 = 가장 최근 기준 연도", () => {
     expect(defaultYear(rule())).toBe(2002);

@@ -61,12 +61,23 @@ export function SearchPage({ data, q, cat }: { data: AppData; q: string; cat: st
   const homeCat = cat === ALL ? "" : cat || data.categories[0] || "";
   const open = (h: Hit) => (window.location.hash = hitHref(h));
 
+  // 검색 결과 ↑↓ 이동 — 검색어·분류가 바뀌면 다시 첫 결과부터 (상태를 지우는 effect 없이 key 로 판단)
+  const resultKey = `${q}|${filter}`;
+  const [cursor, setCursor] = useState({ key: "", i: 0 });
+  const active = cursor.key === resultKey ? Math.min(cursor.i, Math.max(0, hits.length - 1)) : 0;
+  const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (!q || !hits.length || (e.key !== "ArrowDown" && e.key !== "ArrowUp")) return;
+    e.preventDefault();
+    const next = e.key === "ArrowDown" ? Math.min(hits.length - 1, active + 1) : Math.max(0, active - 1);
+    setCursor({ key: resultKey, i: next });
+  };
+
   const searchBox = (
     <form
       role="search"
       onSubmit={(e) => {
         e.preventDefault();
-        if (hits[0]) open(hits[0]);
+        if (hits[active]) open(hits[active]);
       }}
     >
       <label htmlFor="q" className="sr-only">
@@ -79,6 +90,8 @@ export function SearchPage({ data, q, cat }: { data: AppData; q: string; cat: st
           ref={inputRef}
           value={input}
           onChange={(e) => setInput(e.target.value)}
+          onKeyDown={onKeyDown}
+          aria-activedescendant={q && hits[active] ? `hit-${hits[active].doc.id}` : undefined}
           placeholder="민원 이름, 초성, 내용으로 검색 (예: 생기부, ㅈㅇㅈㅁ)"
           className="min-w-0 flex-1 bg-transparent py-2 text-[16px] text-ink outline-none placeholder:text-muted"
           autoComplete="off"
@@ -102,7 +115,7 @@ export function SearchPage({ data, q, cat }: { data: AppData; q: string; cat: st
           </kbd>
         )}
         <button type="submit" className="cursor-pointer rounded-lg bg-accent px-4 py-2 text-[14px] font-semibold text-white hover:bg-accent-ink">
-          {q ? "첫 결과 열기" : "검색"}
+          {q ? "결과 열기" : "검색"}
         </button>
       </div>
     </form>
@@ -176,7 +189,7 @@ export function SearchPage({ data, q, cat }: { data: AppData; q: string; cat: st
 
       {q ? (
         <div className="mx-auto max-w-6xl px-4 pb-20 pt-6 sm:px-6">
-          <Results data={data} hits={hits} q={q} />
+          <Results data={data} hits={hits} q={q} active={active} />
         </div>
       ) : (
         <div className="mx-auto mt-8 max-w-6xl space-y-10 px-4 sm:px-6">
@@ -353,7 +366,12 @@ function Guides({ guides }: { guides: Guide[] }) {
 }
 
 /* ───────── 검색 결과 ───────── */
-function Results({ data, hits, q }: { data: AppData; hits: Hit[]; q: string }) {
+function Results({ data, hits, q, active }: { data: AppData; hits: Hit[]; q: string; active: number }) {
+  // ↑↓ 로 고른 줄이 화면 밖이면 보이게
+  const activeRef = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    activeRef.current?.scrollIntoView({ block: "nearest" });
+  }, [active]);
   if (!hits.length) {
     return (
       <div className="panel py-10 text-center">
@@ -368,15 +386,15 @@ function Results({ data, hits, q }: { data: AppData; hits: Hit[]; q: string }) {
         <span>
           검색 결과 <b className="font-semibold text-ink tabular-nums">{hits.length}</b>건
         </span>
-        <span className="hidden sm:inline">Enter — 첫 번째 결과 열기</span>
+        <span className="hidden sm:inline">↑↓ 고르고 Enter — 열기</span>
       </p>
       <ol className="panel divide-y divide-line overflow-hidden">
         {hits.map((h, i) => {
           const isMinwon = h.doc.kind === "minwon";
           const t = isMinwon ? categoryTint(data.categories, (h.doc.item as Minwon).category) : tintAt(4);
           return (
-            <li key={h.doc.id}>
-              <a href={hitHref(h)} className={`group flex gap-4 px-4 py-3.5 transition-colors hover:bg-accent-soft/60 ${i === 0 ? "bg-accent-soft/70" : ""}`}>
+            <li key={h.doc.id} id={`hit-${h.doc.id}`} ref={i === active ? activeRef : undefined}>
+              <a href={hitHref(h)} className={`group flex gap-4 px-4 py-3.5 transition-colors hover:bg-accent-soft/60 ${i === active ? "bg-accent-soft/70" : ""}`}>
                 <IconTile tint={t} size={36}>
                   {isMinwon ? <FileTextIcon size={17} /> : <BookIcon size={17} />}
                 </IconTile>
@@ -386,7 +404,7 @@ function Results({ data, hits, q }: { data: AppData; hits: Hit[]; q: string }) {
                       {isMinwon ? (h.doc.item as Minwon).category : "업무안내"}
                     </span>
                     <span className="text-[16.5px] font-semibold tracking-[-0.01em] text-ink group-hover:text-accent-ink">{h.doc.item.title}</span>
-                    {i === 0 && <span className="ml-auto hidden shrink-0 text-xs text-muted sm:inline">Enter ↵</span>}
+                    {i === active && <span className="ml-auto hidden shrink-0 text-xs text-muted sm:inline">Enter ↵</span>}
                   </span>
                   {h.snippet && <span className="mt-1 line-clamp-2 block text-sm leading-relaxed text-ink-2">{h.snippet}</span>}
                   {isMinwon && <Meta m={h.doc.item as Minwon} />}

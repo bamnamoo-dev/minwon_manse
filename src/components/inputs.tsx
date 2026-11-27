@@ -1,4 +1,4 @@
-import { boundaryYears, defaultYear, periodBands, type DateSel } from "../lib/judge";
+import { boundaryYears, defaultYear, periodBands, withYear, type DateSel } from "../lib/judge";
 import type { Rule } from "../lib/types";
 
 /*
@@ -125,7 +125,7 @@ export function DatePicker({ rule, sel, onChange, big = false }: { rule: Rule; s
         <span className="text-muted">{bands.length ? `또는 정확한 ${word} 연도` : `${word} 연도`}</span>
         <Stepper
           value={sel.year}
-          onChange={(v) => onChange({ band: null, year: v, month: sel.month })}
+          onChange={(v) => onChange(withYear(sel, v))}
           start={defaultYear(rule) ?? new Date().getFullYear()}
           maxLength={4}
           min={1900}

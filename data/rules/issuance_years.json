@@ -54,13 +54,15 @@
       "id": "gov24Online",
       "label": "정부24 온라인 발급",
       "group": "정부24",
-      "publicLabel": "정부24 온라인 발급"
+      "publicLabel": "정부24 온라인 발급",
+      "url": "https://www.gov.kr"
     },
     {
       "id": "gov24Mail",
       "label": "정부24 우편 발급",
       "group": "정부24",
-      "publicLabel": "정부24 우편 발급"
+      "publicLabel": "정부24 우편 발급",
+      "url": "https://www.gov.kr"
     },
     {
       "id": "kiosk",

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { categoryTint } from "../lib/colors";
 import { publicMinwonHref, usePublicData, type PublicData } from "../lib/data";
 import { href, replaceHash, type Route } from "../lib/router";
+import { useTitle } from "../lib/title";
 import type { PublicMinwon } from "../lib/types";
 import { ArrowRightIcon, CloseIcon, SearchIcon, ShieldIcon } from "./Icons";
 import { PublicDetail } from "./PublicDetail";
@@ -18,6 +19,11 @@ import { PublicDetail } from "./PublicDetail";
 
 export function PublicApp({ route }: { route: Route }) {
   const { data, error } = usePublicData();
+  // 탭 제목: 「졸업증명서 — 민원 서류 안내」 (링크 공유·북마크 때 보이는 이름)
+  const [, a, b] = route.path;
+  const id = a === "m" ? b : a ? data?.bundle.links[a] : undefined;
+  const name = id ? data?.minwonById.get(id)?.title.replace(/ 신청$/, "") : undefined;
+  useTitle(name ? `${name} — 민원 서류 안내` : "민원 서류 안내");
   return (
     <div className="flex min-h-screen flex-col bg-paper">
       <header className="no-print sticky top-0 z-20 bg-navy text-white">

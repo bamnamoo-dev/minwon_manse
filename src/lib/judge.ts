@@ -332,3 +332,7 @@ export function parseBirthDigits(s: string, today = new Date()): { year: number;
   if (new Date(year, month - 1, day) > today) return null;
   return { year, month, day };
 }
+
+/** 연도 칸이 바뀔 때 — 구간 선택을 풀고, 연도가 달라지면 고른 월을 비운다
+    (이어지는 경계 연도, 예: 2002→2003 에서 앞 해의 월로 몰래 판정되지 않게 → 월 모름 = '확인 필요') */
+export const withYear = (sel: DateSel, year: string): DateSel => ({ band: null, year, month: year === sel.year ? sel.month : "" });
