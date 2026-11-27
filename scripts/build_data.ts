@@ -142,3 +142,35 @@ mkdirSync(join(ROOT, "public/data"), { recursive: true });
 const out = join(ROOT, "public/data/bundle.json");
 writeFileSync(out, JSON.stringify(bundle));
 console.log(`bundle.json: 민원 ${minwon.length} · 업무안내 ${guides.length} · ${(JSON.stringify(bundle).length / 1024).toFixed(0)}KB`);
+
+/* 대국민용 묶음 (Phase 6, docs/Phase6_작업지시서.md)
+   - 민원인 화면에 필요 없는 것을 뺀다: 담당공무원 확인사항·처리과정·업무안내·발급 시스템 매뉴얼·서식함 목록
+   - 검수 전(reviewed=false) 민원은 넣지 않는다 (틀린 안내가 민원인에게 나가지 않게)
+   - 목적은 화면 단순화·용량 절감이지 보안이 아니다 — 편람은 공개 자료이고 bundle.json 도 같은 사이트에 있다 */
+const publicLinks = read("data/public_links.json").links as Record<string, string>;
+const publicMinwon = minwon
+  .filter((m) => m.reviewed)
+  .map(({ officerChecks, process, ...m }) => {
+    void officerChecks; void process;
+    return m;
+  });
+const publicIds = new Set(publicMinwon.map((m) => m.id));
+const publicBundle = {
+  version: bundle.version,
+  edition: bundle.edition,
+  printedPageOffset: bundle.printedPageOffset,
+  builtAt: bundle.builtAt,
+  minwon: publicMinwon,
+  rules: bundle.rules,
+  identity: bundle.identity,
+  synonyms: bundle.synonyms,
+  formsCommon: bundle.formsCommon,
+  // 검수 전이라 빠진 민원을 가리키는 별칭은 묶음에 넣지 않는다 (validate 가 오류로 잡지만 한 번 더 거름)
+  links: Object.fromEntries(Object.entries(publicLinks).filter(([, id]) => publicIds.has(id))),
+  quick: read("data/public_quick.json").buttons,
+};
+const outPublic = join(ROOT, "public/data/bundle_public.json");
+writeFileSync(outPublic, JSON.stringify(publicBundle));
+console.log(
+  `bundle_public.json: 민원 ${publicMinwon.length}(검수 전 ${minwon.length - publicMinwon.length} 제외) · 별칭 ${Object.keys(publicBundle.links).length} · ${(JSON.stringify(publicBundle).length / 1024).toFixed(0)}KB`,
+);

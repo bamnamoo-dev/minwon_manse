@@ -1,0 +1,24 @@
+{
+  "_meta": {
+    "about": "대국민용 첫 화면 상황별 버튼 (사람이 관리). links = data/public_links.json 별칭 목록, category = 민원 분류 이름(그 분류 민원 전체)",
+    "status": "초안 — 담당자 확정 전 (2026-11-27)"
+  },
+  "buttons": [
+    {
+      "label": "졸업·재학 증명",
+      "links": ["cert-graduation", "cert-enrollment", "cert-expected-graduation", "cert-withdrawal", "cert-outside-quota", "closed-school-graduation", "closed-school-withdrawal"]
+    },
+    {
+      "label": "성적·생활기록부",
+      "links": ["cert-transcript", "school-record", "school-record-admission", "school-record-correction", "closed-school-transcript"]
+    },
+    {
+      "label": "검정고시",
+      "category": "검정고시"
+    },
+    {
+      "label": "교직원 증명",
+      "links": ["staff-employment", "staff-career", "staff-retirement", "staff-expected-retirement", "staff-training", "staff-award"]
+    }
+  ]
+}

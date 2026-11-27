@@ -182,3 +182,31 @@ export interface LibraryForm {
   /** 여러 민원 공통(예: 위임장) */
   common: boolean;
 }
+
+/* ── 대국민용 (Phase 6) — scripts/build_data.ts 가 만드는 public/data/bundle_public.json ── */
+
+/** 대국민용 민원: 담당공무원 확인사항·처리과정을 뺀 것 */
+export type PublicMinwon = Omit<Minwon, "officerChecks" | "process">;
+
+/** 첫 화면 상황별 버튼 (data/public_quick.json) — links(별칭 목록) 또는 category(분류 전체) 중 하나 */
+export interface QuickButton {
+  label: string;
+  links?: string[];
+  category?: string;
+}
+
+export interface PublicBundle {
+  version: string;
+  edition: string;
+  printedPageOffset: number;
+  builtAt: string;
+  /** 검수 완료 민원만 */
+  minwon: PublicMinwon[];
+  rules: Bundle["rules"];
+  identity: IdentityRules;
+  synonyms: Record<string, string[]>;
+  formsCommon?: Record<string, FormFile>;
+  /** 고정 주소 별칭 → 민원 ID (data/public_links.json, QR 용) */
+  links: Record<string, string>;
+  quick: QuickButton[];
+}

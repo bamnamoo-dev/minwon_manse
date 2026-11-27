@@ -186,6 +186,37 @@ else {
   }
 }
 
+{
+  /* 대국민용 별칭·상황별 버튼 (data/public_links.json, data/public_quick.json — Phase 6)
+     별칭은 QR 코드에 인쇄되는 고정 주소라 형식·중복·가리키는 민원을 엄격히 검사한다 */
+  const raw = readFileSync(join(ROOT, "data/public_links.json"), "utf-8");
+  const links = (JSON.parse(raw) as { links: Record<string, string> }).links;
+  // JSON.parse 는 같은 키가 두 번 있으면 뒤의 것만 남기므로 원문에서 직접 센다
+  const keyCount = new Map<string, number>();
+  for (const [, k] of raw.matchAll(/^\s*"([^"]+)"\s*:\s*"M\d+"/gm)) keyCount.set(k, (keyCount.get(k) ?? 0) + 1);
+  for (const [k, n] of keyCount) if (n > 1) errors.push(`public_links.json: 별칭 '${k}' 가 ${n}번 나옴`);
+  const reviewedIds = new Set(files.map((f) => read(`data/minwon/${f}`) as { id: string; reviewed: boolean }).filter((m) => m.reviewed).map((m) => m.id));
+  const byMinwon = new Map<string, string>();
+  for (const [alias, mid] of Object.entries(links)) {
+    if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(alias)) errors.push(`public_links.json: 별칭 '${alias}' — 영문 소문자·숫자·하이픈만`);
+    if (!ids.has(mid)) errors.push(`public_links.json ${alias}: 없는 민원 ${mid}`);
+    else if (!reviewedIds.has(mid)) errors.push(`public_links.json ${alias}: ${mid} 는 검수 전(reviewed=false)이라 대국민용에 없음`);
+    if (byMinwon.has(mid)) errors.push(`public_links.json: ${mid} 에 별칭이 둘 ('${byMinwon.get(mid)}', '${alias}')`);
+    byMinwon.set(mid, alias);
+  }
+
+  const quick = (read("data/public_quick.json") as { buttons: { label?: string; links?: string[]; category?: string }[] }).buttons;
+  const categories = new Set(files.map((f) => (read(`data/minwon/${f}`) as { category: string }).category));
+  quick.forEach((b, i) => {
+    const where = `public_quick.json 버튼 ${i + 1}${b.label ? ` '${b.label}'` : ""}`;
+    if (!b.label) errors.push(`${where}: label 필요`);
+    if (!!b.links === !!b.category) errors.push(`${where}: links 또는 category 중 하나만`);
+    for (const a of b.links ?? []) if (!(a in links)) errors.push(`${where}: public_links.json 에 없는 별칭 '${a}'`);
+    if (b.links && b.links.length === 0) errors.push(`${where}: links 가 비어 있음`);
+    if (b.category && !categories.has(b.category)) errors.push(`${where}: 없는 분류 '${b.category}'`);
+  });
+}
+
 const reviewed = files.filter((f) => read(`data/minwon/${f}`).reviewed).length;
 console.log(`민원 ${files.length}건 (검수 완료 ${reviewed}건) · 경고 ${warn.length}건 · 오류 ${errors.length}건`);
 if (warn.length) console.log("\n[경고 — 검수 시 채울 것]\n" + warn.map((w) => " - " + w).join("\n"));

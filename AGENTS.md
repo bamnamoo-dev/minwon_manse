@@ -92,10 +92,10 @@
 - 화면: `src/components/Judge.tsx` (IssuanceJudge, IdentityJudge, JudgePage `#/judge`), 민원 상세에 자동 삽입(yearRuleIds 있는 민원)
 - 입력값(연도·나이·생년월일)은 컴포넌트 상태에만 — 주소(해시)·localStorage·서버에 넣지 않는다
 
-## 대국민용 (Phase 6 — 계획 확정, 구현 전)
-- 지시서·결정 이유: `docs/Phase6_작업지시서.md`. 구현하면 이 절을 실제 구조대로 고친다
-- `bundle_public.json`: officerChecks·process·guides 제외, `reviewed=false` 민원 제외 (보안 목적 아님 — 편람은 공개 자료)
-- QR 주소는 `#/public/<영문 별칭>` — `data/public_links.json`(사람이 관리). 민원 번호(Mxx)를 QR에 넣지 않는다. `data/minwon/*.json`에 별칭 필드를 넣지 않는다
-- 상황별 버튼은 `data/public_quick.json`(코드에 민원 이름 금지)
+## 대국민용 (Phase 6 — 1단계 데이터 완료, 화면은 구현 전)
+- 지시서·결정 이유·진행: `docs/Phase6_작업지시서.md`. 구현하면 이 절을 실제 구조대로 고친다
+- `public/data/bundle_public.json`(build_data 가 생성, 타입 `PublicBundle`): officerChecks·process·guides·manuals·formsLibrary 제외, `reviewed=false` 민원 제외 (보안 목적 아님 — 편람은 공개 자료). 테스트 `src/lib/public.test.ts`
+- QR 주소는 `#/public/<영문 별칭>` — `data/public_links.json` `links`(사람이 관리, validate 가 형식·중복·대상 검사). 민원 번호(Mxx)를 QR에 넣지 않는다(화면 안 이동용 `#/public/m/<ID>`만). `data/minwon/*.json`에 별칭 필드를 넣지 않는다
+- 상황별 버튼은 `data/public_quick.json` `buttons[]`: `label` + `links`(별칭) 또는 `category`(분류) 중 하나 (코드에 민원 이름 금지)
 - 대국민 판별기는 출생연도 추정 없음(졸업 연·월 직접 입력)
 - PWA(서비스 워커)는 만들지 않는다. 데이터 fetch 는 `cache: "no-cache"`

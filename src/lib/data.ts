@@ -15,7 +15,8 @@ let cache: Promise<AppData> | null = null;
 let pageOffset = 0;
 
 function load(): Promise<AppData> {
-  cache ??= fetch(`${import.meta.env.BASE_URL}data/bundle.json`)
+  // no-cache: 매번 서버에 바뀌었는지 묻고 안 바뀌었으면 가진 것을 씀 → 배포하면 바로 최신 데이터 (PWA 없음)
+  cache ??= fetch(`${import.meta.env.BASE_URL}data/bundle.json`, { cache: "no-cache" })
     .then((r) => {
       if (!r.ok) throw new Error(`데이터를 불러오지 못했습니다 (${r.status})`);
       return r.json() as Promise<Bundle>;
