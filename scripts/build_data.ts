@@ -151,12 +151,27 @@ console.log(`bundle.json: 민원 ${minwon.length} · 업무안내 ${guides.lengt
    - 검수 전(reviewed=false) 민원은 넣지 않는다 (틀린 안내가 민원인에게 나가지 않게)
    - 목적은 화면 단순화·용량 절감이지 보안이 아니다 — 편람은 공개 자료이고 bundle.json 도 같은 사이트에 있다 */
 const publicLinks = bundle.publicLinks;
+/* 담당자 검수 메모 — "(담당자 확인 2026-11-16)", "담당자 검수(2026-11-16)", "담당자 실무 기준 (2026-11-16, …)" 처럼
+   담당자 확인·검수·실무 + 날짜가 붙은 문장. 담당자용 설명이고 판정에는 이미 반영되어 있어 민원인 화면에는 넣지 않는다.
+   데이터(data/)는 그대로 두고 대국민 묶음에서만 뺀다. 테스트: src/lib/public.test.ts */
+const STAFF_MEMO = /담당자\s?(확인|검수|실무)[^)]*?20\d\d-\d\d-\d\d/;
+const noMemo = (xs: string[]) => xs.filter((x) => !STAFF_MEMO.test(x));
+
 const publicMinwon = minwon
   .filter((m) => m.reviewed)
   .map(({ officerChecks, process, ...m }) => {
     void officerChecks; void process;
-    return m;
+    return { ...m, notes: noMemo(m.notes) };
   });
+const publicRules = {
+  ...bundle.rules,
+  rules: Object.fromEntries(Object.entries(bundle.rules.rules as Record<string, { notes: string[] }>).map(([id, r]) => [id, { ...r, notes: noMemo(r.notes) }])),
+};
+const publicIdentity = {
+  ...identity,
+  // 근거가 담당자 실무 기준이면 근거 줄을 빼고 안내 내용만 남긴다
+  cases: (identity.cases as { source?: string }[]).map(({ source, ...c }) => (source && STAFF_MEMO.test(source) ? c : { ...c, source })),
+};
 const publicIds = new Set(publicMinwon.map((m) => m.id));
 const publicBundle = {
   version: bundle.version,
@@ -164,8 +179,8 @@ const publicBundle = {
   printedPageOffset: bundle.printedPageOffset,
   builtAt: bundle.builtAt,
   minwon: publicMinwon,
-  rules: bundle.rules,
-  identity: bundle.identity,
+  rules: publicRules,
+  identity: publicIdentity,
   synonyms: bundle.synonyms,
   formsCommon: bundle.formsCommon,
   // 검수 전이라 빠진 민원을 가리키는 별칭은 묶음에 넣지 않는다 (validate 가 오류로 잡지만 한 번 더 거름)

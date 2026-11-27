@@ -74,6 +74,25 @@ describe("대국민용 묶음", () => {
   });
 });
 
+describe("담당자 검수 메모는 민원인 화면에 나가지 않는다", () => {
+  const MEMO = /담당자\s?(확인|검수|실무)[^)]*?20\d\d-\d\d-\d\d/;
+  it("담당자 묶음에는 메모가 있다 (거르는 대상이 실제로 있는지)", () => {
+    const staff = [...full.minwon.flatMap((m) => m.notes), ...Object.values(full.rules.rules).flatMap((r) => r.notes)];
+    expect(staff.some((x) => MEMO.test(x))).toBe(true);
+  });
+  it("대국민 묶음의 참고사항·규칙 메모·신원 확인 근거에는 없다", () => {
+    const shown = [
+      ...pub.minwon.flatMap((m) => m.notes),
+      ...Object.values(pub.rules.rules).flatMap((r) => [...r.notes, ...Object.values(r.cells).map((c) => c.note ?? "")]),
+      ...pub.identity.cases.map((c) => c.source ?? ""),
+    ];
+    expect(shown.filter((x) => MEMO.test(x) || x.includes("담당자 검수") || x.includes("담당자 확인"))).toEqual([]);
+  });
+  it("메모가 아닌 안내는 남는다 (M01 팩스 수수료 안내)", () => {
+    expect(pub.minwon.find((m) => m.id === "M01")?.notes.some((n) => n.includes("FAX"))).toBe(true);
+  });
+});
+
 describe("대국민 판별기 안내 문구 조건", () => {
   it("재학·재직증명서는 연도 입력이 필요 없다 (해와 달 안내 문구를 보이지 않음)", () => {
     expect(ruleNeeds(pub.rules.rules.enrollment_ko).needsDate).toBe(false);

@@ -97,6 +97,7 @@
 - `public/data/bundle_public.json`(build_data 가 생성, 타입 `PublicBundle`): officerChecks·process·guides·manuals·formsLibrary 제외, `reviewed=false` 민원 제외 (보안 목적 아님 — 편람은 공개 자료). 테스트 `src/lib/public.test.ts`
 - 고정 주소는 `#/public/<영문 별칭>`(홈페이지·문자 안내용, 개정판 뒤에도 유지) — `data/public_links.json` `links`(사람이 관리, validate 가 형식·중복·대상 검사). 민원 번호(Mxx)를 QR에 넣지 않는다(화면 안 이동용 `#/public/m/<ID>`만). `data/minwon/*.json`에 별칭 필드를 넣지 않는다
 - 담당자 상세 「안내 주소 복사」: 별칭 있는 민원만(지금 열린 사이트 주소 기준, 도메인을 코드에 쓰지 않음). 별칭 없는 `#/public/m/ID` 는 보내지 않는다
+- 담당자 검수 메모("담당자 확인·검수·실무 … 날짜")는 대국민 묶음에서 뺀다(build_data `STAFF_MEMO`, data 는 그대로). 메모를 새로 적을 때도 이 형식을 지키면 민원인 화면에 안 나간다
 - 판별기 근거 쪽: `issuance_years.json`·`identity.json` 의 `_meta.sourceRef {title, pdfPages}` (판이 바뀌면 여기만)
 - 상황별 버튼은 `data/public_quick.json` `buttons[]`: `label` + `links`(별칭) 또는 `category`(분류) 중 하나 (코드에 민원 이름 금지)
 - 화면: `src/components/Public.tsx`(PublicApp·첫 화면·검색) · `PublicDetail.tsx`. `App.tsx` 가 `#/public` 이면 데이터를 받기 전에 갈라서 bundle.json 을 받지 않는다(`usePublicData`)
