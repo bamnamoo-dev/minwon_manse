@@ -6,7 +6,7 @@
       "편람 개정판에서 민원 번호가 바뀌면 오른쪽 ID만 data/edition_map.json 기준으로 고친다",
       "민원 하나에 별칭 하나. 검수 완료(reviewed=true) 민원만 가리킬 수 있다 (npm run validate 가 검사)"
     ],
-    "status": "초안 — 담당자 확정 전 (2026-11-27)"
+    "status": "담당자 확정 2026-11-27"
   },
   "links": {
     "cert-enrollment": "M01",

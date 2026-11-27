@@ -22,42 +22,50 @@
     {
       "id": "neis",
       "label": "NEIS (교육기관 방문)",
-      "group": "방문"
+      "group": "방문",
+      "publicLabel": "학교·교육청 방문"
     },
     {
       "id": "certSystem",
       "label": "증명발급시스템 (교육기관 방문)",
-      "group": "방문"
+      "group": "방문",
+      "publicLabel": "학교·교육청 방문"
     },
     {
       "id": "faxEdu",
       "label": "FAX민원 – 교육기관 방문",
-      "group": "방문(모사전송)"
+      "group": "방문(모사전송)",
+      "publicLabel": "팩스 민원 (가까운 학교·교육청 방문)"
     },
     {
       "id": "faxGu",
       "label": "FAX민원 – 구청·주민센터 방문",
-      "group": "방문(모사전송)"
+      "group": "방문(모사전송)",
+      "publicLabel": "팩스 민원 (구청·주민센터 방문)"
     },
     {
       "id": "mail",
       "label": "우편민원 (우체국)",
-      "group": "우편"
+      "group": "우편",
+      "publicLabel": "우편 민원 (우체국)"
     },
     {
       "id": "gov24Online",
       "label": "정부24 온라인 발급",
-      "group": "정부24"
+      "group": "정부24",
+      "publicLabel": "정부24 온라인 발급"
     },
     {
       "id": "gov24Mail",
       "label": "정부24 우편 발급",
-      "group": "정부24"
+      "group": "정부24",
+      "publicLabel": "정부24 우편 발급"
     },
     {
       "id": "kiosk",
       "label": "무인민원발급기",
-      "group": "무인"
+      "group": "무인",
+      "publicLabel": "무인민원발급기"
     }
   ],
   "rules": {

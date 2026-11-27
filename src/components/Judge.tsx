@@ -1,12 +1,13 @@
 import { useMemo, useState } from "react";
 import { digitsAndAdvance } from "../lib/focus";
-import { formUrl, type AppData } from "../lib/data";
+import { formUrl, type AppData, type PublicData } from "../lib/data";
 import {
   estimateGraduation,
   guideMessage,
   judgeIdentity,
   judgeRule,
   manAge,
+  mergeForPublic,
   ruleNeeds,
   type BirthHint,
   type CellResult,
@@ -32,8 +33,24 @@ const VERDICT: Record<Verdict, { label: string; sym: string; cls: string }> = {
 
 const ESTIMATE_BASIS = ["졸업연월", "제적연월", "해당연월"];
 
-/** 연도별 발급경로 판별기. ruleId를 주면 그 증명서로 고정, 없으면 선택 목록 표시 */
-export function IssuanceJudge({ data, ruleId: fixedId, birthHint }: { data: AppData; ruleId?: string; birthHint?: BirthHint | null }) {
+/** 판별기를 쓰는 화면 — 담당자용(전체 묶음) 또는 대국민용(bundle_public). 둘 다 rules·identity·formsCommon 을 갖고 있다 */
+type JudgeData = AppData | PublicData;
+
+/**
+ * 연도별 발급경로 판별기. ruleId를 주면 그 증명서로 고정, 없으면 선택 목록 표시
+ * forPublic(대국민용): 출생연도 추정 없음(졸업 연·월 직접 입력만), 같은 창구는 한 줄로 묶음, 담당자용 안내 문구 복사 없음
+ */
+export function IssuanceJudge({
+  data,
+  ruleId: fixedId,
+  birthHint,
+  forPublic = false,
+}: {
+  data: JudgeData;
+  ruleId?: string;
+  birthHint?: BirthHint | null;
+  forPublic?: boolean;
+}) {
   const { rules, channels, reviewed } = data.bundle.rules;
   const [pickedId, setPickedId] = useState(Object.keys(rules)[0]);
   const ruleId = fixedId ?? pickedId;
@@ -53,7 +70,8 @@ export function IssuanceJudge({ data, ruleId: fixedId, birthHint }: { data: AppD
   const [statuses, setStatuses] = useState<string[]>([]);
   const [copied, setCopied] = useState(false);
 
-  const canEstimate = ESTIMATE_BASIS.includes(rule.basis);
+  // 대국민용은 추정하지 않는다 — 추정 결과를 확정으로 오해할 위험 (docs/Phase6_작업지시서.md)
+  const canEstimate = !forPublic && ESTIMATE_BASIS.includes(rule.basis);
   const validYear = (s: string) => /^\d{4}$/.test(s) && +s >= 1900 && +s <= 2100;
 
   const dates: Ym[] = useMemo(() => {
@@ -64,7 +82,10 @@ export function IssuanceJudge({ data, ruleId: fixedId, birthHint }: { data: AppD
     return validYear(year) ? [{ year: +year, month: month ? +month : undefined }] : [];
   }, [needs.needsDate, mode, canEstimate, birthYear, birthMonth, level, year, month]);
 
-  const results = useMemo(() => judgeRule(rule, channels, { dates, statuses }), [rule, channels, dates, statuses]);
+  const results = useMemo(() => {
+    const r = judgeRule(rule, channels, { dates, statuses });
+    return forPublic ? mergeForPublic(r) : r;
+  }, [rule, channels, dates, statuses, forPublic]);
   const hasInput = dates.length > 0 || statuses.length > 0;
 
   const basisText =
@@ -226,7 +247,7 @@ export function IssuanceJudge({ data, ruleId: fixedId, birthHint }: { data: AppD
 
       <ResultList results={results} hasInput={hasInput} />
 
-      {hasInput && (
+      {hasInput && !forPublic && (
         <div className="border-l-2 border-accent pl-3.5">
           <div className="mb-1 flex items-center justify-between gap-2">
             <span className="text-[13px] font-semibold text-ink-2">민원인 안내 문구</span>
@@ -273,7 +294,7 @@ function ResultList({ results, hasInput }: { results: CellResult[]; hasInput: bo
 
 /** 신청인 신원 확인(방문 시) — 누가 왔는지 + 대상자 나이 → 구비서류. 제목·상자 없이 내용만(단계 안에 넣어 쓴다) */
 /** onBirth: 생년월일(연·월)을 넣으면 위로 알려 준다 → 발급 경로의 출생연도 자동 입력 */
-export function IdentityJudge({ data, onBirth }: { data: AppData; onBirth?: (b: BirthHint | null) => void }) {
+export function IdentityJudge({ data, onBirth }: { data: JudgeData; onBirth?: (b: BirthHint | null) => void }) {
   const rules = data.bundle.identity;
   const [visitor, setVisitor] = useState<Visitor>("self");
   const [age, setAge] = useState("");

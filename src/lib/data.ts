@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { SearchIndex } from "./search";
-import type { Bundle, Guide, Minwon } from "./types";
+import type { Bundle, Guide, Minwon, PublicBundle, PublicMinwon } from "./types";
 
 export interface AppData {
   bundle: Bundle;
@@ -60,3 +60,53 @@ export const hasIssueStep = (data: AppData, m: Minwon) =>
 
 /** 서식 파일(public/forms 기준 경로) → 주소. 한글·공백·괄호가 있어 경로 조각마다 인코딩 */
 export const formUrl = (path: string) => `${import.meta.env.BASE_URL}forms/${path.split("/").map(encodeURIComponent).join("/")}`;
+
+/* ───────── 대국민용 (#/public…, Phase 6) — 작은 묶음 bundle_public.json 만 받는다 ───────── */
+
+export interface PublicData {
+  bundle: PublicBundle;
+  /** 업무안내 없이 민원만 검색 */
+  index: SearchIndex<PublicMinwon>;
+  minwonById: Map<string, PublicMinwon>;
+  /** 민원 ID → 고정 별칭 (data/public_links.json) */
+  aliasOf: Map<string, string>;
+  categories: string[];
+}
+
+let publicCache: Promise<PublicData> | null = null;
+
+function loadPublic(): Promise<PublicData> {
+  publicCache ??= fetch(`${import.meta.env.BASE_URL}data/bundle_public.json`, { cache: "no-cache" })
+    .then((r) => {
+      if (!r.ok) throw new Error(`안내 자료를 불러오지 못했습니다 (${r.status})`);
+      return r.json() as Promise<PublicBundle>;
+    })
+    .then((bundle) => {
+      pageOffset = bundle.printedPageOffset;
+      return {
+        bundle,
+        index: new SearchIndex(bundle.minwon, [], bundle.synonyms),
+        minwonById: new Map(bundle.minwon.map((m) => [m.id, m])),
+        aliasOf: new Map(Object.entries(bundle.links).map(([alias, id]) => [id, alias])),
+        categories: [...new Set(bundle.minwon.map((m) => m.category))],
+      };
+    });
+  return publicCache;
+}
+
+export function usePublicData(): { data?: PublicData; error?: string } {
+  const [state, setState] = useState<{ data?: PublicData; error?: string }>({});
+  useEffect(() => {
+    loadPublic().then(
+      (data) => setState({ data }),
+      (e: Error) => setState({ error: e.message }),
+    );
+  }, []);
+  return state;
+}
+
+/** 대국민 민원 상세 주소 — 별칭이 있으면 고정 주소(QR과 같음), 없으면 화면 안 이동용 #/public/m/ID */
+export const publicMinwonHref = (aliasOf: Map<string, string>, id: string) => {
+  const a = aliasOf.get(id);
+  return a ? `#/public/${a}` : `#/public/m/${id}`;
+};

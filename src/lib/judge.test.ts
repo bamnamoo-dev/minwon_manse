@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
-import { estimateGraduation, judgeIdentity, judgeRule, manAge, type JudgeInput } from "./judge";
+import { estimateGraduation, judgeIdentity, judgeRule, manAge, mergeForPublic, type JudgeInput } from "./judge";
 import type { Bundle } from "./types";
 
 let b: Bundle;
@@ -144,5 +144,36 @@ describe("신청인 신원 확인", () => {
     expect(id("proxy", 13)).toBe("proxy_under14");
     expect(id("proxy", 14)).toBe("proxy_14plus");
     expect(id("proxy", 40)).toBe("proxy_14plus");
+  });
+});
+
+describe("대국민 화면: 같은 창구 묶기 (mergeForPublic)", () => {
+  /** 졸업증명서(국문)를 판별해 묶은 뒤 {대국민 이름: verdict} */
+  const pub = (input: Partial<JudgeInput>) =>
+    Object.fromEntries(
+      mergeForPublic(judgeRule(b.rules.rules.graduation_ko, b.rules.channels, { dates: [], statuses: [], ...input })).map((x) => [x.channel.label, x.verdict]),
+    );
+  const VISIT = "학교·교육청 방문";
+
+  it("NEIS·증명발급시스템이 한 줄로 묶인다", () => {
+    const labels = mergeForPublic(judgeRule(b.rules.rules.graduation_ko, b.rules.channels, { dates: [], statuses: [] })).map((x) => x.channel.label);
+    expect(labels.filter((l) => l === VISIT)).toHaveLength(1);
+    expect(labels).not.toContain("NEIS (교육기관 방문)");
+  });
+  it("둘 중 하나라도 되면 가능 (1960년 2월: 증명발급시스템만 가능)", () => {
+    expect(pub(at(1960, 2))[VISIT]).toBe("ok");
+    expect(pub(at(2010, 2))[VISIT]).toBe("ok");
+  });
+  it("둘 다 안 되면 불가 (1950년 2월)", () => {
+    expect(pub(at(1950, 2))[VISIT]).toBe("no");
+  });
+  it("경계 연도에서 월 모름 → 확인 필요가 가장 나은 판정이면 확인 필요 (1951)", () => {
+    expect(pub(at(1951))[VISIT]).toBe("check");
+  });
+  it("1982 월 모름: NEIS는 확인 필요지만 증명발급시스템이 가능 → 가능", () => {
+    expect(pub(at(1982))[VISIT]).toBe("ok");
+  });
+  it("묶이지 않는 경로는 그대로", () => {
+    expect(pub(at(1960, 2))["무인민원발급기"]).toBe("no");
   });
 });

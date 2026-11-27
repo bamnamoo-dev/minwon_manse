@@ -1,7 +1,7 @@
 {
   "_meta": {
     "about": "대국민용 첫 화면 상황별 버튼 (사람이 관리). links = data/public_links.json 별칭 목록, category = 민원 분류 이름(그 분류 민원 전체)",
-    "status": "초안 — 담당자 확정 전 (2026-11-27)"
+    "status": "담당자 확정 2026-11-27"
   },
   "buttons": [
     {

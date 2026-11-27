@@ -82,6 +82,8 @@ export interface Channel {
   id: string;
   label: string;
   group: string;
+  /** 대국민 화면 이름 — 같은 이름끼리 한 줄로 묶음 (data/rules/issuance_years.json) */
+  publicLabel: string;
 }
 
 export interface IdentityCase {

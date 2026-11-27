@@ -174,3 +174,20 @@ export function guideMessage(rule: Rule, results: CellResult[], basisText: strin
   lines.push("※ 방문 시 신분증을 지참해 주세요. 대리인은 위임장 등이 필요합니다.");
   return lines.join("\n");
 }
+
+/* 대국민 화면용: 민원인에게는 같은 곳인 경로(예: NEIS·증명발급시스템 → 학교·교육청 방문)를 한 줄로 묶는다.
+   묶인 줄의 판정은 그중 가장 나은 것(가능 > 확인 필요 > 연도 입력 > 불가) — 둘 중 하나라도 되면 그 창구에서 발급된다 */
+const BEST: Verdict[] = ["ok", "check", "need", "no"];
+export function mergeForPublic(results: CellResult[]): CellResult[] {
+  const groups = new Map<string, CellResult[]>();
+  for (const r of results) groups.set(r.channel.publicLabel, [...(groups.get(r.channel.publicLabel) ?? []), r]);
+  return [...groups].map(([label, rs]) => {
+    const verdict = BEST.find((v) => rs.some((r) => r.verdict === v))!;
+    const reasons = [...new Set(rs.filter((r) => r.verdict === verdict).map((r) => r.reason))];
+    // 뒤 문구가 같으면 한 번만 (예: "A — 연도를 입력하세요 / B — 연도를 입력하세요" → "A, B — 연도를 입력하세요")
+    const tails = new Set(reasons.map((x) => x.split(" — ")[1]));
+    const tail = reasons.length > 1 && tails.size === 1 ? [...tails][0] : undefined;
+    const reason = tail ? `${reasons.map((x) => x.split(" — ")[0]).join(", ")} — ${tail}` : reasons.join(" / ");
+    return { channel: { ...rs[0].channel, label }, verdict, reason };
+  });
+}

@@ -51,7 +51,8 @@ const Cell = z.object({
   note: z.string().optional(),
 });
 const Rules = z.object({
-  channels: z.array(z.object({ id: z.string(), label: z.string(), group: z.string() })),
+  // publicLabel: 대국민 화면에 보일 이름 — 같은 이름끼리 한 줄로 묶어 보여 준다(예: NEIS·증명발급시스템 → 학교·교육청 방문)
+  channels: z.array(z.object({ id: z.string(), label: z.string(), group: z.string(), publicLabel: z.string().min(1) })),
   rules: z.record(z.string(), z.object({
     label: z.string(), group: z.string(), basis: z.string(),
     minwonIds: z.array(z.string()),
@@ -199,6 +200,7 @@ else {
   const byMinwon = new Map<string, string>();
   for (const [alias, mid] of Object.entries(links)) {
     if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(alias)) errors.push(`public_links.json: 별칭 '${alias}' — 영문 소문자·숫자·하이픈만`);
+    if (alias === "m") errors.push(`public_links.json: 별칭 'm' 은 쓸 수 없음 (#/public/m/<ID> 화면 안 이동 주소와 겹침)`);
     if (!ids.has(mid)) errors.push(`public_links.json ${alias}: 없는 민원 ${mid}`);
     else if (!reviewedIds.has(mid)) errors.push(`public_links.json ${alias}: ${mid} 는 검수 전(reviewed=false)이라 대국민용에 없음`);
     if (byMinwon.has(mid)) errors.push(`public_links.json: ${mid} 에 별칭이 둘 ('${byMinwon.get(mid)}', '${alias}')`);

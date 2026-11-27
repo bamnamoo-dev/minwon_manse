@@ -9,14 +9,17 @@
  * 5. 초성만 입력하면(ㅈㅇㅈㅁ) 제목 초성으로 찾는다
  */
 import { bigrams, choseong, compact, isChoseongOnly } from "./hangul";
-import type { Guide, Minwon } from "./types";
+import type { Guide, Minwon, PublicMinwon } from "./types";
 
-export type Doc =
-  | { kind: "minwon"; id: string; item: Minwon }
+/** 검색할 수 있는 민원 — 담당자용 Minwon, 또는 담당공무원 확인사항·처리과정이 빠진 대국민용 PublicMinwon */
+type AnyMinwon = PublicMinwon & { officerChecks?: string[] };
+
+export type Doc<M extends AnyMinwon = Minwon> =
+  | { kind: "minwon"; id: string; item: M }
   | { kind: "guide"; id: string; item: Guide };
 
-export interface Hit {
-  doc: Doc;
+export interface Hit<M extends AnyMinwon = Minwon> {
+  doc: Doc<M>;
   score: number;
   matchedAll: boolean;
   snippet: string;
@@ -29,8 +32,8 @@ interface Field {
   bg: Set<string>;
 }
 
-interface Indexed {
-  doc: Doc;
+interface Indexed<M extends AnyMinwon> {
+  doc: Doc<M>;
   title: string;
   titleC: string;
   titleCho: string;
@@ -41,14 +44,14 @@ interface Indexed {
 
 const field = (w: number, text: string): Field => ({ w, text, c: compact(text), bg: new Set(bigrams(text)) });
 
-export class SearchIndex {
-  private items: Indexed[];
+export class SearchIndex<M extends AnyMinwon = Minwon> {
+  private items: Indexed<M>[];
   private synonyms: Map<string, string[]>;
 
-  constructor(minwon: Minwon[], guides: Guide[], synonyms: Record<string, string[]>) {
+  constructor(minwon: M[], guides: Guide[], synonyms: Record<string, string[]>) {
     this.synonyms = new Map(Object.entries(synonyms).map(([k, v]) => [compact(k), v]));
     this.items = [
-      ...minwon.map((m): Indexed => ({
+      ...minwon.map((m): Indexed<M> => ({
         doc: { kind: "minwon", id: m.id, item: m },
         title: m.title,
         titleC: compact(m.title),
@@ -60,13 +63,13 @@ export class SearchIndex {
           field(8, m.aliases.join(" ")),
           field(3, m.category),
           field(3, m.summary),
-          field(2, m.documents.join(" ") + " " + m.officerChecks.join(" ")),
+          field(2, m.documents.join(" ") + " " + (m.officerChecks ?? []).join(" ")),
           field(1.5, m.notes.join(" ")),
           field(1, [...m.receivers, ...m.methods, m.dept, m.period].join(" ")),
           field(0.4, m.body),
         ],
       })),
-      ...guides.map((g): Indexed => ({
+      ...guides.map((g): Indexed<M> => ({
         doc: { kind: "guide", id: g.id, item: g },
         title: g.title,
         titleC: compact(g.title),
@@ -88,7 +91,7 @@ export class SearchIndex {
     return [...alts].filter(Boolean);
   }
 
-  private termScore(alt: string, it: Indexed): number {
+  private termScore(alt: string, it: Indexed<M>): number {
     const abg = bigrams(alt);
     let s = 0;
     for (const f of it.fields) {
@@ -106,7 +109,7 @@ export class SearchIndex {
     return s;
   }
 
-  search(query: string, opts: { category?: string; limit?: number } = {}): Hit[] {
+  search(query: string, opts: { category?: string; limit?: number } = {}): Hit<M>[] {
     const q = query.trim();
     if (!q) return [];
     const limit = opts.limit ?? 50;
@@ -114,7 +117,7 @@ export class SearchIndex {
     // 초성 검색
     if (isChoseongOnly(q)) {
       const cq = compact(q);
-      const hits: Hit[] = [];
+      const hits: Hit<M>[] = [];
       for (const it of this.items) {
         if (opts.category && !(it.doc.kind === "minwon" && it.doc.item.category === opts.category)) continue;
         const pos = it.titleCho.indexOf(cq);
@@ -132,7 +135,7 @@ export class SearchIndex {
     const whole = compact(q);
     const wholeSyn = terms.length > 1 ? this.alternatives(whole).filter((a) => a !== whole) : [];
 
-    const hits: Hit[] = [];
+    const hits: Hit<M>[] = [];
     for (const it of this.items) {
       if (opts.category && !(it.doc.kind === "minwon" && it.doc.item.category === opts.category)) continue;
       let score = 0;
@@ -172,7 +175,7 @@ export class SearchIndex {
   }
 }
 
-function sortHits(h: Hit[]): Hit[] {
+function sortHits<M extends AnyMinwon>(h: Hit<M>[]): Hit<M>[] {
   return h.sort(
     (a, b) =>
       b.score - a.score ||
@@ -180,11 +183,11 @@ function sortHits(h: Hit[]): Hit[] {
   );
 }
 
-const titleOf = (d: Doc) => d.item.title;
-const summaryOf = (d: Doc) => (d.kind === "minwon" ? d.item.summary : d.item.chapter);
+const titleOf = (d: Doc<AnyMinwon>) => d.item.title;
+const summaryOf = (d: Doc<AnyMinwon>) => (d.kind === "minwon" ? d.item.summary : d.item.chapter);
 
 /** 검색어가 처음 나오는 부분 주변 문장 */
-function makeSnippet(it: Indexed, alts: string[]): string {
+function makeSnippet(it: Indexed<AnyMinwon>, alts: string[]): string {
   const base = summaryOf(it.doc);
   // 제목에서 찾은 경우엔 사무내용(요약)을 보여주는 게 가장 유용
   if (alts.some((a) => it.titleC.includes(a))) return base;

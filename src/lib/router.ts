@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
  *   #/g/G05            업무안내 상세
  *   #/judge            발급 경로 판별기
  *   #/forms            서식함
+ *   #/public…          대국민용(모바일) — src/components/Public.tsx 주석 참고 (#/public/<별칭> 은 QR 고정 주소)
  * ※ 해시(#) 뒤 내용은 서버로 전송되지 않는다 → 검색어가 서버 로그에 남지 않음
  */
 export interface Route {

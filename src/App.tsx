@@ -4,13 +4,21 @@ import { FormsPage } from "./components/FormsPage";
 import { CompassIcon, FileTextIcon, SearchIcon } from "./components/Icons";
 import { JudgePage } from "./components/Judge";
 import { MinwonDetail } from "./components/MinwonDetail";
+import { PublicApp } from "./components/Public";
 import { SearchPage } from "./components/SearchPage";
 import { useAppData, type AppData } from "./lib/data";
 import { useRoute, type Route } from "./lib/router";
 
 export default function App() {
-  const { data, error } = useAppData();
   const route = useRoute();
+  // 대국민용(#/public…)은 데이터를 받기 전에 갈라야 담당자용 묶음(bundle.json)을 받지 않는다
+  if (route.path[0] === "public") return <PublicApp route={route} />;
+  return <StaffApp route={route} />;
+}
+
+/** 담당자용(행정실 PC) */
+function StaffApp({ route }: { route: Route }) {
+  const { data, error } = useAppData();
   const section = route.path[0] ?? "";
   const isJudge = section === "judge";
   const isForms = section === "forms";

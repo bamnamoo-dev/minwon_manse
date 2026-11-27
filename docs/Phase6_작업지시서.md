@@ -48,8 +48,11 @@ C:\dev\minwon_manse 프로젝트. AGENTS.md 규칙을 먼저 읽고 따를 것. 
 
 ## 진행
 - [x] 1단계 데이터 (2026-11-27): `bundle_public.json`(민원 91 · 별칭 20 · 248KB, 담당자용 505KB), `data/public_links.json`·`data/public_quick.json` 초안, validate 검사, `src/lib/public.test.ts`, fetch no-cache
-- [ ] 별칭·버튼 초안 담당자 확정
-- [ ] 2단계 화면 뼈대 · [ ] 3단계 대국민 상세 · [ ] 4단계 QR · [ ] 5단계 문서 정리
+- [x] 별칭·버튼 초안 담당자 확정 (2026-11-27, 초안 그대로)
+- [x] 2·3단계 화면 (2026-11-27): `#/public` 첫 화면(검색·상황별 버튼·분류별 전체), 상세(발급처 판별·신원 확인·서식), 375px 휴대폰 폭 확인
+  - 판별기: `forPublic` — 출생연도 추정 없음, 경로는 `issuance_years.json` `channels[].publicLabel` 로 묶음(`mergeForPublic`, 둘 중 하나라도 되면 가능), 담당자용 안내 문구 복사 없음
+  - 신원 확인은 증명서(즉시형)에만 — 인허가·신고 같은 기간형 민원에는 안 보임
+- [ ] 4단계 QR · [ ] 5단계 문서 정리
 
 ## 담당자 확인 지점
 1. 2단계: 별칭 초안 확정 — QR로 인쇄되면 바꾸기 어려움
