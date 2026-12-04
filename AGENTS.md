@@ -47,6 +47,7 @@
 - 새 판이 나오면: PDF·MD를 `source/`에 넣고 `data/edition.json` 수정 → `scripts/migrate_edition.py` 사용법대로(옛 판·새 판 임시 추출 → 비교·이관) → 보고서 `docs/편람_이관보고_<연도>.md`
 - `npm run render-pages` — 편람 PDF(edition.json) → public/pages (남는 옛 쪽 이미지는 지움)
 - `npm run render-manuals` — 나이스·학교증명발급시스템 매뉴얼 → data/manuals/*.json + public/neis·certsys 이미지
+- `py scripts/extract_forms_2026.py` — 2026판 민원서식 한글 통파일(`source/민원서식.hwpx`) + 편람 PDF → `public/forms/민원/` 서식 hwpx·pdf 61종 + `forms_files.json`·`forms_catalog.json` 연결 (2026-12-04 한 번 실행. 잘라낼 위치는 스크립트 안 SPECS 의 블록 번호 — 다음 판에서는 다시 정해야 함. 기존 서식 파일은 덮어쓰지 않음)
 - `npm run validate` — 데이터 검증 (빌드 전 필수)
 - `npm run dev` / `npm run build`
 - `npm test` — `scripts/test.mjs`로 실행(드라이브 문자 소문자 `c:`·`h:`일 때 Vitest "failed to find the runner" 오류 회피). `npx vitest run` 직접 실행 금지
