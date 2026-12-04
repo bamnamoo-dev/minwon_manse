@@ -107,8 +107,11 @@ export function ChoiceButtons({
             type="button"
             aria-pressed={on}
             onClick={() => onPick(on ? null : i)}
-            className={`cursor-pointer rounded-lg px-3 font-medium tabular-nums ring-1 transition ${
-              big ? `min-h-12 break-keep text-[15.5px] ${cols === 3 ? "px-1.5 text-center leading-snug" : "text-left"}` : "py-1.5 text-left text-[14px]"
+            // 좌우 여백은 한 곳에서만 정한다 (같은 속성 클래스가 둘이면 어느 쪽이 이길지 CSS 순서에 달려 있음)
+            className={`cursor-pointer rounded-lg font-medium tabular-nums ring-1 transition ${
+              big
+                ? `min-h-12 break-keep text-[15.5px] ${cols === 3 ? "px-1.5 text-center leading-snug" : "px-3 text-left"}`
+                : "px-3 py-1.5 text-left text-[14px]"
             } ${
               on ? "bg-accent text-white ring-accent" : "bg-surface text-ink ring-line-strong hover:ring-accent"
             }`}
