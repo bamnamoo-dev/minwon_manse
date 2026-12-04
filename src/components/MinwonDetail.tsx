@@ -153,7 +153,8 @@ export function MinwonDetail({ data, m }: { data: AppData; m: Minwon }) {
         )}
         {!instant && (
           <Fold title="방문 시 신원 확인" hint="본인 · 법정대리인 · 대리인">
-            <IdentityJudge data={data} />
+            {/* key: 기간형 민원끼리 이동할 때 앞 민원에서 넣은 생년월일·나이가 남지 않게 */}
+            <IdentityJudge key={m.id} data={data} />
           </Fold>
         )}
         <Fold title="신청방법 · 접수처" hint={[m.methods.join(", "), m.receivers.join(", ")].filter(Boolean).join(" / ")}>

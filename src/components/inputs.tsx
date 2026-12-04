@@ -1,3 +1,4 @@
+import { useState, type ReactNode } from "react";
 import { boundaryYears, defaultYear, periodBands, withYear, type DateSel } from "../lib/judge";
 import type { Rule } from "../lib/types";
 
@@ -64,22 +65,40 @@ export function Stepper({
   );
 }
 
+/**
+ * 접어 두는 부분 — 처음 열림 여부만 정하고, 그 뒤로는 사용자가 연 상태를 유지한다
+ * (open 을 입력값에 묶으면 값을 지우는 순간 접혀 버린다)
+ */
+export function Disclosure({ summary, initiallyOpen = false, children }: { summary: string; initiallyOpen?: boolean; children: ReactNode }) {
+  const [open, setOpen] = useState(initiallyOpen);
+  return (
+    <details className="text-[14px]" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary className="cursor-pointer text-muted">{summary}</summary>
+      <div className="mt-3">{children}</div>
+    </details>
+  );
+}
+
 /** 한 번 눌러 고르는 버튼 줄. 같은 버튼을 다시 누르면 선택 해제 */
 export function ChoiceButtons({
   options,
   active,
   onPick,
   big = false,
+  cols = 2,
   label,
 }: {
   options: string[];
   active: number | null;
   onPick: (i: number | null) => void;
   big?: boolean;
+  /** big 일 때 한 줄에 몇 개 (2: 휴대폰은 한 줄에 하나, 3: 짧은 이름 셋을 한 줄에) */
+  cols?: 2 | 3;
   label: string;
 }) {
+  const grid = cols === 3 ? "grid grid-cols-3 gap-2" : "grid grid-cols-1 gap-2 sm:grid-cols-2";
   return (
-    <div role="group" aria-label={label} className={big ? "grid grid-cols-1 gap-2 sm:grid-cols-2" : "flex flex-wrap gap-2"}>
+    <div role="group" aria-label={label} className={big ? grid : "flex flex-wrap gap-2"}>
       {options.map((o, i) => {
         const on = active === i;
         return (
@@ -88,7 +107,9 @@ export function ChoiceButtons({
             type="button"
             aria-pressed={on}
             onClick={() => onPick(on ? null : i)}
-            className={`cursor-pointer rounded-lg px-3 text-left font-medium tabular-nums ring-1 transition ${big ? "min-h-12 text-[15.5px]" : "py-1.5 text-[14px]"} ${
+            className={`cursor-pointer rounded-lg px-3 font-medium tabular-nums ring-1 transition ${
+              big ? `min-h-12 break-keep text-[15.5px] ${cols === 3 ? "px-1.5 text-center leading-snug" : "text-left"}` : "py-1.5 text-left text-[14px]"
+            } ${
               on ? "bg-accent text-white ring-accent" : "bg-surface text-ink ring-line-strong hover:ring-accent"
             }`}
           >
@@ -110,6 +131,47 @@ export function DatePicker({ rule, sel, onChange, big = false }: { rule: Rule; s
   const y = /^\d{4}$/.test(sel.year) ? +sel.year : undefined;
   const boundary = y !== undefined && boundaryYears(rule).includes(y);
   const word = rule.basis.replace(/연월|연도/, "");
+  // 연도 직접 입력 + (경계 연도면) 월 선택
+  const exact = (
+    <>
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-2 text-[14px] text-ink">
+          <span className="text-muted">{bands.length ? `또는 정확한 ${word} 연도` : `${word} 연도`}</span>
+          <Stepper
+            value={sel.year}
+            onChange={(v) => onChange(withYear(sel, v))}
+            start={defaultYear(rule) ?? new Date().getFullYear()}
+            maxLength={4}
+            min={1900}
+            max={2100}
+            label={`${rule.basis} 연도`}
+            placeholder="연도"
+            big={big}
+          />
+          년
+        </div>
+        {boundary && (
+          <div className="flex flex-wrap items-center gap-2 border-l-2 border-amber-600 bg-amber-50/60 py-2 pl-3 pr-2 text-[14px] text-ink">
+            <span>
+              <b className="font-semibold">{y}년</b>은 월에 따라 결과가 달라집니다
+            </span>
+            <select
+              className={inputCls}
+              value={sel.month}
+              onChange={(e) => onChange({ ...sel, month: e.target.value })}
+              aria-label={`${word} 월`}
+            >
+              <option value="">월 모름</option>
+              {Array.from({ length: 12 }, (_, i) => (
+                <option key={i + 1} value={i + 1}>
+                  {i + 1}월
+                </option>
+              ))}
+            </select>
+            {!sel.month && <span className="text-[12.5px] text-amber-800">모르면 '확인 필요'로 표시됩니다</span>}
+          </div>
+        )}
+    </>
+  );
   return (
     <div className="space-y-3">
       {bands.length > 0 && (
@@ -121,41 +183,15 @@ export function DatePicker({ rule, sel, onChange, big = false }: { rule: Rule; s
           big={big}
         />
       )}
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-2 text-[14px] text-ink">
-        <span className="text-muted">{bands.length ? `또는 정확한 ${word} 연도` : `${word} 연도`}</span>
-        <Stepper
-          value={sel.year}
-          onChange={(v) => onChange(withYear(sel, v))}
-          start={defaultYear(rule) ?? new Date().getFullYear()}
-          maxLength={4}
-          min={1900}
-          max={2100}
-          label={`${rule.basis} 연도`}
-          placeholder="연도"
-          big={big}
-        />
-        년
-      </div>
-      {boundary && (
-        <div className="flex flex-wrap items-center gap-2 border-l-2 border-amber-600 bg-amber-50/60 py-2 pl-3 pr-2 text-[14px] text-ink">
-          <span>
-            <b className="font-semibold">{y}년</b>은 월에 따라 결과가 달라집니다
-          </span>
-          <select
-            className={inputCls}
-            value={sel.month}
-            onChange={(e) => onChange({ ...sel, month: e.target.value })}
-            aria-label={`${word} 월`}
-          >
-            <option value="">월 모름</option>
-            {Array.from({ length: 12 }, (_, i) => (
-              <option key={i + 1} value={i + 1}>
-                {i + 1}월
-              </option>
-            ))}
-          </select>
-          {!sel.month && <span className="text-[12.5px] text-amber-800">모르면 '확인 필요'로 표시됩니다</span>}
-        </div>
+      {big && bands.length > 0 ? (
+        // 휴대폰(대국민): 시기 버튼만 크게, 정확한 연도 입력은 접어 둔다 (신원 확인의 접기와 같은 모양)
+        <Disclosure summary="정확한 연도로 직접 확인하기" initiallyOpen={!!sel.year}>
+          <div className="space-y-3">
+            {exact}
+          </div>
+        </Disclosure>
+      ) : (
+        exact
       )}
     </div>
   );

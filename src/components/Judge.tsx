@@ -1,5 +1,5 @@
-import { useMemo, useState, type ReactNode } from "react";
-import { ChoiceButtons, DatePicker, inputCls, Stepper } from "./inputs";
+import { useId, useMemo, useState, type ReactNode } from "react";
+import { ChoiceButtons, DatePicker, Disclosure, inputCls, Stepper } from "./inputs";
 import { formUrl, pageRange, printedPage, type AppData, type PublicData } from "../lib/data";
 import {
   estimateGraduation,
@@ -24,7 +24,7 @@ import {
   type Visitor,
   type Ym,
 } from "../lib/judge";
-import { CheckIcon, CopyIcon, DownloadIcon } from "./Icons";
+import { CheckIcon, CloseIcon, CopyIcon, DownloadIcon } from "./Icons";
 import { PageViewer } from "./PageViewer";
 import type { SourceRef } from "../lib/types";
 import { DashList, NavyHero, Seg, Step } from "./ui";
@@ -324,6 +324,7 @@ export function IdentityJudge({ data, onBirth, forPublic = false }: { data: Judg
   const [band, setBand] = useState<number | null>(null);
   const [birth, setBirth] = useState("");
   const [age, setAge] = useState("");
+  const birthId = `birth-${useId()}`; // 생년월일 칸 이름표 연결 (훅은 이른 return 보다 위에)
 
   const bands = useMemo(() => (rules ? ageBands(rules, visitor) : []), [rules, visitor]);
   const parsed = useMemo(() => parseBirthDigits(birth), [birth]);
@@ -373,18 +374,34 @@ export function IdentityJudge({ data, onBirth, forPublic = false }: { data: Judg
 
   const exact = (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-2 text-[14px]">
-      <label className="flex items-center gap-1.5">
-        <span className="text-muted">생년월일</span>
-        <input
-          className={inputCls + " w-[7.5rem] tabular-nums"}
-          inputMode="numeric"
-          maxLength={8}
-          placeholder="예: 800325"
-          value={birth}
-          onChange={(e) => typeBirth(e.target.value)}
-          aria-label="생년월일 숫자 6자리 또는 8자리"
-        />
-      </label>
+      <span className="flex items-center gap-1.5">
+        <label htmlFor={birthId} className="text-muted">
+          생년월일
+        </label>
+        <span className="relative inline-flex">
+          <input
+            id={birthId}
+            className={inputCls + " w-[8.5rem] pr-7 tabular-nums"}
+            inputMode="numeric"
+            maxLength={8}
+            placeholder="예: 800325"
+            value={birth}
+            onChange={(e) => typeBirth(e.target.value)}
+            aria-label="생년월일 숫자 6자리 또는 8자리"
+          />
+          {birth && (
+            // 한 번에 비우기 (검색창의 지우기 버튼과 같은 모양)
+            <button
+              type="button"
+              onClick={() => typeBirth("")}
+              className="absolute inset-y-0 right-1 flex cursor-pointer items-center p-1 text-muted hover:text-ink"
+              aria-label="생년월일 지우기"
+            >
+              <CloseIcon size={15} />
+            </button>
+          )}
+        </span>
+      </span>
       <span className="text-muted">또는</span>
       <span className="flex items-center gap-1.5">
         만
@@ -411,6 +428,20 @@ export function IdentityJudge({ data, onBirth, forPublic = false }: { data: Judg
 
   return (
     <div className="space-y-4 text-ink">
+      {forPublic ? (
+        // 휴대폰(대국민): 아래 연령대 버튼과 같은 카드형 버튼 — 누르기 쉽고 버튼인 게 바로 보이게
+        <div>
+          <p className="mb-2 text-[14px] text-ink-2">누가 신청하러 가나요?</p>
+          <ChoiceButtons
+            label="신청하러 가는 사람"
+            options={visitors.map(([, l]) => l)}
+            active={visitors.findIndex(([v]) => v === visitor)}
+            onPick={(i) => i !== null && setVisitor(visitors[i][0])}
+            big
+            cols={3}
+          />
+        </div>
+      ) : (
       <div className="flex flex-wrap gap-x-5 gap-y-1 text-[15px]">
         {visitors.map(([v, label]) => (
           <button
@@ -426,6 +457,7 @@ export function IdentityJudge({ data, onBirth, forPublic = false }: { data: Judg
           </button>
         ))}
       </div>
+      )}
 
       <div className="space-y-3">
         {bands.length > 0 && (
@@ -436,14 +468,18 @@ export function IdentityJudge({ data, onBirth, forPublic = false }: { data: Judg
         )}
         {forPublic ? (
           // 휴대폰: 연령대 버튼만 크게, 정확한 입력은 접어 둔다
-          <details className="text-[14px]" open={!!birth || !!age}>
-            <summary className="cursor-pointer text-muted">생일 전후라 만 나이가 헷갈릴 때</summary>
-            <div className="mt-3">{exact}</div>
-          </details>
+          <Disclosure summary="생일 전후라 만 나이가 헷갈릴 때" initiallyOpen={!!birth || !!age}>
+            {exact}
+          </Disclosure>
         ) : (
           exact
         )}
       </div>
+
+      {/* 대국민: 나이를 고르기 전에는 결과 자리에 안내 한 줄 (처음 열 때·방문자를 바꿀 때 비어 보이지 않게) */}
+      {forPublic && !res && bands.length > 0 && (
+        <p className="border-l-2 border-accent pl-3.5 text-[14.5px] text-ink-2">위에서 대상자 나이를 고르면 필요 서류가 나옵니다.</p>
+      )}
 
       {res &&
         (res.matched ? (
