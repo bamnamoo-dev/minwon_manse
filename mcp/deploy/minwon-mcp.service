@@ -1,0 +1,23 @@
+# systemd 서비스 예시 — /etc/systemd/system/minwon-mcp.service 로 복사
+#   sudo systemctl daemon-reload && sudo systemctl enable --now minwon-mcp
+#   상태: systemctl status minwon-mcp · 로그: journalctl -u minwon-mcp -f
+[Unit]
+Description=minwon-manse MCP server
+After=network-online.target
+
+[Service]
+WorkingDirectory=/srv/minwon_manse/mcp
+ExecStart=/usr/bin/node dist/http.js
+Environment=PORT=8787
+Environment=HOST=127.0.0.1
+Environment=MINWON_BUNDLE=https://minwon.aisen.kr/data/bundle.json
+Environment=REFRESH_MINUTES=60
+Environment=RATE_LIMIT=60
+Environment=TRUST_PROXY=1
+Restart=always
+RestartSec=5
+User=www-data
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

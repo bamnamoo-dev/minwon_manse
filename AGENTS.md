@@ -107,3 +107,12 @@
 - 화면: `src/components/Public.tsx`(PublicApp·첫 화면·검색) · `PublicDetail.tsx`. `App.tsx` 가 `#/public` 이면 데이터를 받기 전에 갈라서 bundle.json 을 받지 않는다(`usePublicData`)
 - 대국민 판별기는 출생연도 추정 없음(`IssuanceJudge forPublic`). 경로 이름은 `issuance_years.json` `channels[].publicLabel`(같은 이름끼리 `mergeForPublic` 으로 한 줄)
 - PWA(서비스 워커)는 만들지 않는다. 데이터 fetch 는 `cache: "no-cache"`
+
+## MCP 서버 (mcp/ — v0.1.0, 2026-12-06)
+- AI(Claude Desktop 등)가 편람을 찾아보고 근거 쪽수와 함께 답하게 하는 창구. 웹과 **같은 데이터(bundle.json)·같은 검색·판정 코드**(`src/lib/search.ts`·`judge.ts`를 import — 복사·재구현 금지). 사용법은 `mcp/README.md`
+- 구조: `mcp/src/data.ts`(데이터 불러오기·링크 주소) · `server.ts`(도구 5종 search_minwon·get_minwon·find_issuer·check_identity·get_guide + 안내문) · `stdio.ts`(내 PC) · `http.ts`(원격 서버: POST /mcp, GET /health, IP당 분당 요청 제한) · `test/smoke.ts`(stdio·http 실제 통신 점검)
+- 명령: `cd mcp && npm install && npm run build && npm test` — build 는 매번 `data/`에서 bundle.json 을 새로 만들어 `mcp/dist/`에 넣는다. `mcp/node_modules`·`mcp/dist` 는 git 제외
+- **`src/lib`(검색·판정)를 고치면 mcp 도 다시 빌드·점검**한다(로컬 MCP 는 빌드한 것을 씀). 데이터만 고친 경우 원격 서버는 웹 `bundle.json` 을 60분마다(`REFRESH_MINUTES`) 자동으로 받는다
+- 원칙: 답은 편람 데이터에서만(없으면 "편람에 없음"), 근거 쪽은 인쇄 쪽, 개인정보 입력란 금지(연도·월·나이·민원 이름만), 서버 로그에 검색어·입력값 금지, AI·외부 API 를 부르는 도구 추가 금지
+- 답이 이상하면 `server.ts` 의 도구 설명·안내문을 다듬는다. 검색 순위 문제는 `data/synonyms.json` + `src/lib/search.test.ts`(웹 검색도 같이 좋아짐)
+- npm 배포·MCP 레지스트리 등록·원격 서버(iwinv) 배포는 담당자 확인 후에만

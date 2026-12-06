@@ -1,0 +1,275 @@
+/**
+ * 민원만세 MCP 서버 — 도구 정의
+ *
+ * 원칙
+ *  - 답은 민원편람 데이터(bundle.json)에서만 만든다. 없는 내용은 "편람에 없음"으로 돌려준다.
+ *  - 검색·판정 로직은 웹과 같은 코드(src/lib/search.ts, judge.ts)를 그대로 쓴다 → 웹과 답이 같다.
+ *  - 개인정보는 받지 않는다. 연도·나이(숫자)만 받고 저장·기록하지 않는다.
+ */
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { z } from "zod";
+import { estimateGraduation, guideMessage, judgeIdentity, judgeRule, ruleNeeds, type CellResult, type Ym } from "../../src/lib/judge";
+import type { Minwon, Rule } from "../../src/lib/types";
+import { formUrl, guideUrl, minwonUrl, pagesText, SITE, type McpData } from "./data";
+
+export const VERSION = "0.1.0";
+
+const INSTRUCTIONS = `민원만세 MCP — 서울특별시교육청 「민원편람」(2026 개정판) 기반 민원 처리 안내 도구입니다. 비공식 실무 보조 도구이며 교육청 공식 서비스가 아닙니다.
+
+사용 원칙
+1. 민원 안내는 반드시 이 도구의 결과로만 답하세요. 결과에 없는 처리기간·수수료·서류를 추측해서 채우지 마세요.
+2. 답할 때 결과에 있는 편람 쪽수(예: "민원편람(2026 개정판) 129쪽")를 근거로 함께 밝히세요.
+3. 찾는 민원이 없으면 "민원편람에 없는 업무 — 담당 부서 확인 필요"라고 답하세요. 정보공개청구·고충민원·학교폭력처럼 사안별 판단이 필요한 업무는 편람 범위 밖입니다.
+4. 이름·주민등록번호·연락처 같은 개인정보는 묻지도, 도구에 넣지도 마세요. 발급처 판정에는 졸업(기준) 연도나 출생연도, 신원 확인에는 대상자 나이만 쓰면 됩니다.
+5. 검색 결과가 여러 개면 1위만 보고 고르지 말고, 각 결과의 사무내용(요약)을 질문 상황과 비교해 고르세요. 특히 "~하려면 / ~하면 뭐 해야 해"처럼 절차를 묻는 질문과 이미 한 일을 증명받는 "사실확인서·증명서"를 구분하세요(예: 학원 설립자가 바뀌면 → 변경 등록 신청, 바뀐 사실을 증명받으려면 → 사실확인서). 맞는 것이 둘 이상이면 함께 안내하세요.
+6. 관계 법령이 바뀐 경우 법령이 우선합니다. 근거 법령 현행 여부가 중요하면 법령 MCP 등으로 확인하도록 안내하세요.
+
+순서: search_minwon(무슨 민원인지 찾기) → get_minwon(상세) → 필요하면 find_issuer(어디서 발급되나, 연도별) · check_identity(누가 와야 하나, 대리 신청 서류) · get_guide(민원 처리 일반 업무안내).`;
+
+const ro = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } as const;
+const text = (s: string) => ({ content: [{ type: "text" as const, text: s }] });
+const fail = (s: string) => ({ content: [{ type: "text" as const, text: s }], isError: true });
+
+const VERDICT_MARK: Record<string, string> = { ok: "○ 가능", check: "△ 확인 필요", no: "× 불가", need: "? 연도 필요" };
+
+/** ID(M02) 또는 이름으로 민원 찾기 — 이름이면 검색 1위가 검색어를 모두 포함할 때만 */
+function resolveMinwon(d: McpData, key: string): Minwon | undefined {
+  const k = key.trim();
+  const byId = d.minwonById.get(k.toUpperCase());
+  if (byId) return byId;
+  const exact = d.bundle.minwon.find((m) => m.title === k || m.title.replace(/\s*신청$/, "") === k);
+  if (exact) return exact;
+  const hit = d.index.search(k, { limit: 1 })[0];
+  return hit && hit.matchedAll && hit.doc.kind === "minwon" ? hit.doc.item : undefined;
+}
+
+function list(label: string, xs: string[] | undefined): string {
+  const v = (xs ?? []).map((x) => x.trim()).filter(Boolean);
+  return v.length ? `**${label}**\n${v.map((x) => `- ${x}`).join("\n")}\n` : "";
+}
+
+function minwonDetail(d: McpData, m: Minwon): string {
+  const out: string[] = [];
+  out.push(`# ${m.title} (${m.id}, 편람 민원 ${m.no}번)`);
+  out.push(`분류: ${m.category} · 근거: ${pagesText(d, m.sourcePages)}${m.reviewed ? " · 담당자 검수 완료" : " · ⚠ 담당자 검수 전 데이터"}`);
+  out.push(`웹에서 보기: ${minwonUrl(m.id)}`);
+  const alias = d.aliasOf.get(m.id);
+  if (alias) out.push(`민원인 안내용 주소(휴대폰): ${SITE}/#/public/${alias}`);
+  out.push("");
+  out.push(`**사무내용** ${m.summary}`);
+  out.push(`**처리기간** ${m.period || "편람에 적힌 값 없음 — 실무 기준 확인 필요"}`);
+  out.push(`**수수료** ${m.fee || "편람에 적힌 값 없음"}`);
+  out.push(`**신청방법** ${m.methods.join(", ") || "-"}`);
+  out.push(`**접수처** ${m.receivers.join(", ") || "-"}`);
+  out.push(`**처리과(발급기관)** ${m.dept || "-"} · **결재** ${m.approval || "-"}`);
+  out.push("");
+  out.push(list("구비서류", m.documents));
+  out.push(list("담당공무원 확인사항", m.officerChecks));
+  if (m.process?.length) {
+    out.push("**처리 절차**");
+    // 창구 이름이 없는 절차(예: M59)는 "- : 접수 → …" 가 되지 않게 단계만
+    for (const p of m.process) out.push(`- ${p.channel ? `${p.channel}: ` : ""}${p.steps.join(" → ")}`);
+    out.push("");
+  }
+  out.push(list("근거 법령", m.laws));
+  out.push(list("참고사항", m.notes));
+  if (m.guideScript) out.push(`**안내 멘트** ${m.guideScript}\n`);
+  if (m.forms?.length) {
+    out.push("**서식**");
+    for (const f of m.forms) {
+      const links = [f.hwp ? `한글 ${formUrl(f.hwp)}` : "", f.pdf ? `PDF ${formUrl(f.pdf)}` : ""].filter(Boolean).join(" · ");
+      const page = f.pdfPages?.length ? ` (${pagesText(d, f.pdfPages)})` : "";
+      out.push(`- ${f.name}${page}${links ? ` — ${links}` : ""}`);
+    }
+    out.push("");
+  }
+  const rules = m.yearRuleIds.filter((r) => d.bundle.rules.rules[r]);
+  if (rules.length) {
+    out.push(
+      `**연도별 발급 경로 규칙 있음**: ${rules.map((r) => `${d.bundle.rules.rules[r].label}(${r})`).join(", ")} — 졸업(기준) 연도를 알면 find_issuer 로 어디서 발급되는지 판정할 수 있습니다.`,
+    );
+  }
+  out.push("대리인이 오면 check_identity 로 신원 확인 서류를 확인하세요.");
+  return out.filter((x) => x !== "").join("\n");
+}
+
+function issuerReport(d: McpData, ruleId: string, rule: Rule, dates: Ym[], statuses: string[], basisText: string): string {
+  const results: CellResult[] = judgeRule(rule, d.bundle.rules.channels, { dates, statuses });
+  const need = ruleNeeds(rule);
+  const lines: string[] = [];
+  lines.push(`## ${rule.label} (${ruleId}) — 기준: ${rule.basis}`);
+  if (basisText) lines.push(`입력: ${basisText}`);
+  lines.push("| 발급 방법 | 판정 | 이유 |", "| --- | --- | --- |");
+  for (const r of results) lines.push(`| ${r.channel.label} | ${VERDICT_MARK[r.verdict]} | ${r.reason} |`);
+  if (rule.notes?.length) lines.push("", ...rule.notes.map((n) => `- ${n}`));
+  if (need.statuses.length) lines.push(`- 신분에 따라 달라지는 칸이 있습니다. 해당하면 statuses 에 넣어 다시 판정하세요: ${need.statuses.join(", ")}`);
+  if (need.needsDate && !dates.length) lines.push(`- ${rule.basis}를 알려 주면 정확히 판정합니다(year·month, 또는 birth_year + school_level).`);
+  lines.push("", "안내 문구(창구·전화용):", "```", guideMessage(rule, results, basisText || rule.basis), "```");
+  return lines.join("\n");
+}
+
+export function createServer(getData: () => McpData): McpServer {
+  const server = new McpServer({ name: "minwon-manse", version: VERSION }, { instructions: INSTRUCTIONS });
+  const categories = () => getData().categories.join(", ");
+
+  server.registerTool(
+    "search_minwon",
+    {
+      title: "민원 검색",
+      description:
+        "민원편람(2026)에서 민원·업무안내를 찾습니다. 민원 이름, 줄임말(생기부·졸업장 등), 초성(ㅈㅇㅈㅁ), 상황 설명 단어를 넣으세요. 결과의 ID(M02, G05)로 get_minwon·get_guide 를 부릅니다. 결과가 여럿이면 1위만 믿지 말고 각 결과의 사무내용을 질문과 비교해 고르세요 — 절차(신청·등록·신고)와 사실을 증명받는 서류(사실확인서·증명서)는 다른 민원입니다.",
+      inputSchema: {
+        query: z.string().min(1).max(100).describe("검색어 (예: '졸업증명서', '생기부 정정', '학원 설립자 변경')"),
+        category: z.string().max(30).optional().describe("민원 분류로 좁히기 (예: 학생, 교원, 학원). 모르면 비워 두세요."),
+        limit: z.number().int().min(1).max(20).optional().describe("결과 수 (기본 8)"),
+      },
+      annotations: { title: "민원 검색", ...ro },
+    },
+    async ({ query, category, limit }) => {
+      const d = getData();
+      if (category && !d.categories.includes(category)) return fail(`없는 분류입니다: ${category}\n있는 분류: ${categories()}`);
+      const hits = d.index.search(query, { category, limit: limit ?? 8 });
+      if (!hits.length) return text(`"${query}"에 해당하는 민원을 민원편람(${d.bundle.edition})에서 찾지 못했습니다. 다른 말로 다시 검색하거나, 편람 범위 밖 업무라면 담당 부서 확인이 필요합니다.\n분류: ${categories()}`);
+      const lines = hits.map((h) => {
+        const it = h.doc.item;
+        if (h.doc.kind === "minwon") {
+          const m = h.doc.item;
+          // 항상 사무내용(요약)을 먼저 — AI 가 결과끼리 비교해 고르는 기준. 검색어가 본문에서 맞은 경우에만 맞은 부분을 짧게 덧붙인다
+          const matchedPart = h.snippet !== m.summary ? h.snippet.replace(/\s+/g, " ").replace(/^…/, "").trim() : "";
+          const why = matchedPart ? ` · 본문 일치: …${matchedPart.slice(0, 70)}…` : "";
+          // 요약 안의 줄바꿈(원문 그대로)은 목록 한 줄이 쪼개지지 않게 띄어쓰기로
+          return `- ${m.id} ${m.title} [${m.category}] — ${m.summary.replace(/\s+/g, " ").trim()}${why} (처리기간 ${m.period || "-"}, 수수료 ${m.fee || "-"})`;
+        }
+        return `- ${it.id} [업무안내] ${it.title} — ${h.snippet}`;
+      });
+      const partial = hits.every((h) => !h.matchedAll) ? "\n※ 검색어를 모두 포함한 결과는 없어 일부만 맞는 결과입니다." : "";
+      return text(`검색어 "${query}" — ${hits.length}건 (민원편람 ${d.bundle.edition})\n${lines.join("\n")}${partial}`);
+    },
+  );
+
+  server.registerTool(
+    "get_minwon",
+    {
+      title: "민원 상세",
+      description:
+        "민원 하나의 처리기간·수수료·신청방법·접수처·구비서류·담당공무원 확인사항·처리절차·근거법령·참고사항·서식과 편람 근거 쪽수를 돌려줍니다.",
+      inputSchema: { id: z.string().min(1).max(60).describe("민원 ID(예: M02) 또는 정확한 민원 이름(예: 졸업증명서)") },
+      annotations: { title: "민원 상세", ...ro },
+    },
+    async ({ id }) => {
+      const d = getData();
+      const m = resolveMinwon(d, id);
+      if (!m) return fail(`"${id}" 민원을 찾지 못했습니다. search_minwon 으로 먼저 찾아 ID(M01~M${String(d.bundle.minwon.length).padStart(2, "0")})를 쓰세요.`);
+      return text(minwonDetail(d, m));
+    },
+  );
+
+  server.registerTool(
+    "find_issuer",
+    {
+      title: "발급처 판정",
+      description:
+        "증명서를 어디서 발급받을 수 있는지(NEIS·학교증명발급시스템·FAX민원·우편·정부24·무인민원발급기) 편람의 '민원 창구별 발급 가능 연도' 표로 판정합니다. 졸업(기준) 연도를 넣거나, 모르면 출생연도+학교급으로 추정합니다. 연도·나이 외 개인정보는 넣지 마세요.",
+      inputSchema: {
+        minwon_id: z.string().max(60).optional().describe("민원 ID 또는 이름 (예: M02, 졸업증명서). rule_id 가 없으면 필수"),
+        rule_id: z.string().max(40).optional().describe("규칙 ID를 직접 지정 (예: graduation_en). 보통은 비워 두세요."),
+        year: z.number().int().min(1900).max(2100).optional().describe("기준 연도 (졸업·제적·합격·퇴직 연도 등, 출생연도 아님)"),
+        month: z.number().int().min(1).max(12).optional().describe("기준 월 (경계 연도일 때 필요)"),
+        birth_year: z.number().int().min(1900).max(2100).optional().describe("기준 연도를 모를 때 출생연도 (school_level 과 함께)"),
+        birth_month: z.number().int().min(1).max(12).optional().describe("출생 월 (1~2월생 조기입학 추정에 사용)"),
+        school_level: z.enum(["초", "중", "고"]).optional().describe("출생연도로 졸업연도를 추정할 학교급"),
+        statuses: z.array(z.string().max(20)).max(4).optional().describe("해당 신분 (예: 재학생, 재학생(졸업예정자), 재직자, 퇴직예정자)"),
+      },
+      annotations: { title: "발급처 판정", ...ro },
+    },
+    async ({ minwon_id, rule_id, year, month, birth_year, birth_month, school_level, statuses }) => {
+      const d = getData();
+      const all = d.bundle.rules.rules;
+      let ruleIds: string[] = [];
+      let m: Minwon | undefined;
+      if (rule_id) {
+        if (!all[rule_id]) return fail(`없는 규칙입니다: ${rule_id}\n규칙: ${Object.entries(all).map(([k, r]) => `${k}(${r.label})`).join(", ")}`);
+        ruleIds = [rule_id];
+      } else if (minwon_id) {
+        m = resolveMinwon(d, minwon_id);
+        if (!m) return fail(`"${minwon_id}" 민원을 찾지 못했습니다. search_minwon 으로 먼저 찾으세요.`);
+        ruleIds = m.yearRuleIds.filter((r) => all[r]);
+        if (!ruleIds.length)
+          return text(
+            `${m.title}(${m.id})은 편람의 '연도별 발급 가능 표'에 없는 민원입니다. 접수처·신청방법은 get_minwon 결과를 따르세요.\n접수처: ${m.receivers.join(", ")} · 신청방법: ${m.methods.join(", ")}`,
+          );
+      } else return fail("minwon_id 또는 rule_id 중 하나를 넣으세요.");
+
+      let dates: Ym[] = [];
+      let basisText = "";
+      if (year) {
+        dates = [{ year, month }];
+        basisText = `기준 ${year}년${month ? ` ${month}월` : ""}`;
+      } else if (birth_year && school_level) {
+        dates = estimateGraduation(birth_year, school_level, birth_month);
+        basisText = `출생 ${birth_year}년${birth_month ? ` ${birth_month}월` : ""} → ${school_level}졸업 추정 ${dates.map((x) => `${x.year}년 ${x.month}월`).join(" 또는 ")} (정규 진학 기준 추정, 유급·조기입학·검정고시는 반영 안 됨)`;
+      } else if (birth_year) return fail("출생연도로 추정하려면 school_level(초·중·고)도 넣으세요.");
+
+      const head = `발급 경로 판정 — 근거: ${pagesText(d, d.bundle.rules.source.pdfPages)} '${d.bundle.rules.source.title}'${m ? `\n민원: ${m.title} (${m.id})` : ""}`;
+      const body = ruleIds.map((r) => issuerReport(d, r, all[r], dates, statuses ?? [], basisText)).join("\n\n");
+      return text(`${head}\n\n${body}\n\n※ 판정은 편람 표 기준입니다. '△ 확인 필요'는 해당 학교·기관에 확인하세요. 방문 시 신분증 지참, 대리인은 check_identity 로 서류를 확인하세요.`);
+    },
+  );
+
+  server.registerTool(
+    "check_identity",
+    {
+      title: "신청인 신원 확인",
+      description:
+        "창구 방문 신청 시 누가 오면 어떤 신분증·서류가 필요한지 편람 '신청인 신원 확인 방법' 표로 판정합니다. 방문자 유형과 증명서 대상자(학생 등)의 만 나이만 넣으세요.",
+      inputSchema: {
+        visitor: z.enum(["self", "guardian", "proxy"]).describe("방문자: self=본인, guardian=법정대리인(부모 등), proxy=그 밖의 대리인(조부모·친척·지인 등)"),
+        subject_age: z.number().int().min(0).max(130).describe("증명서 대상자(본인)의 만 나이"),
+      },
+      annotations: { title: "신청인 신원 확인", ...ro },
+    },
+    async ({ visitor, subject_age }) => {
+      const d = getData();
+      const rules = d.bundle.identity;
+      const r = judgeIdentity(rules, visitor, subject_age);
+      const label = { self: "본인", guardian: "법정대리인", proxy: "대리인(법정대리인 외)" }[visitor];
+      const lines = [`신청인 신원 확인 — 근거: ${pagesText(d, rules.source.pdfPages)} '${rules.source.title}'`, `방문자: ${label} · 대상자 만 ${subject_age}세`, ""];
+      if (!r.matched) lines.push(`편람 표에 없는 경우입니다. ${r.note}`);
+      else if (r.case.denied) lines.push(`✕ 이 조합으로는 신청할 수 없습니다. ${r.case.message ?? ""}`);
+      else lines.push(`필요 서류 (${r.case.visitor} / ${r.case.subject}):`, ...r.case.documents.map((x) => `- ${x}`));
+      if (r.matched && r.case.source) lines.push(`(출처: ${r.case.source})`);
+      lines.push("", "기본 원칙:", ...rules.basis.map((b) => `- ${b}`));
+      const common = Object.values(d.bundle.formsCommon ?? {});
+      // 공통 서식(위임장 등): 그 밖의 대리인이거나, 필요 서류에 그 서식이 들어 있을 때 (예: 부모가 성인 자녀 대리 → 자녀가 쓴 위임장)
+      // 웹(src/components/Judge.tsx IdentityJudge)과 같은 조건
+      const docs = r.matched ? r.case.documents : [];
+      const forms = common.filter((f) => visitor === "proxy" || docs.some((x) => x.includes(f.name)));
+      if (forms.length) lines.push("", "공통 서식:", ...forms.map((f) => `- ${f.name} — 한글 ${formUrl(f.hwp)} · PDF ${formUrl(f.pdf)}`));
+      return text(lines.join("\n"));
+    },
+  );
+
+  server.registerTool(
+    "get_guide",
+    {
+      title: "업무안내",
+      description: "민원편람 앞부분 업무안내(민원 개요, 처리기간 계산, 접수·이송 등 38종)를 ID(G01~G38) 또는 제목으로 가져옵니다.",
+      inputSchema: { id: z.string().min(1).max(60).describe("업무안내 ID(예: G05) 또는 제목 일부") },
+      annotations: { title: "업무안내", ...ro },
+    },
+    async ({ id }) => {
+      const d = getData();
+      let g = d.guideById.get(id.trim().toUpperCase());
+      if (!g) {
+        const hit = d.index.search(id).find((h) => h.doc.kind === "guide");
+        if (hit && hit.doc.kind === "guide") g = hit.doc.item;
+      }
+      if (!g) return fail(`"${id}" 업무안내를 찾지 못했습니다. 목록: ${d.bundle.guides.map((x) => `${x.id} ${x.title}`).join(", ")}`);
+      const MAX = 12000;
+      const md = g.markdown.length > MAX ? `${g.markdown.slice(0, MAX)}\n\n…(이하 생략 — 전체는 웹에서 보기)` : g.markdown;
+      return text(`[${g.chapter}] ${g.title} (${g.id}) — 근거: ${pagesText(d, g.sourcePages)}\n웹에서 보기: ${guideUrl(g.id)}\n\n${md}`);
+    },
+  );
+
+  return server;
+}

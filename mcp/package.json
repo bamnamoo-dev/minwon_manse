@@ -1,0 +1,35 @@
+{
+  "name": "minwon-manse-mcp",
+  "version": "0.1.0",
+  "description": "민원만세 MCP 서버 — 서울특별시교육청 민원편람(2026) 검색·상세·발급처 판정·신원확인 (비공식)",
+  "type": "module",
+  "license": "MIT",
+  "bin": {
+    "minwon-manse-mcp": "dist/stdio.js"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "build-data": "cd .. && npx tsx scripts/build_data.ts",
+    "build": "node build.mjs",
+    "start": "node dist/stdio.js",
+    "start:http": "node dist/http.js",
+    "dev": "tsx src/stdio.ts",
+    "test": "tsx test/smoke.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "esbuild": "^0.28.2",
+    "tsx": "^4.23.15",
+    "typescript": "~5.8.3"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
