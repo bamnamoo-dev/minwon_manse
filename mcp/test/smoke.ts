@@ -121,6 +121,34 @@ async function suite(c: Client) {
     const r = await call(c, "get_guide", { id: "G01" });
     assert.match(r.text, /민원 개요/);
   });
+  await check("업무안내 G36: 원문 주석 없음·PDF 쪽 대신 인쇄 쪽·표 안내+원문 이미지·목차", async () => {
+    const r = await call(c, "get_guide", { id: "G36" });
+    assert.match(r.text, /근거: 민원편람\(2026 개정판\) 435~440쪽/);
+    assert.ok(!r.text.includes("<!--"), "HTML 주석이 남음");
+    assert.match(r.text, /\(편람 인쇄 436쪽\)/);
+    assert.ok(!/인쇄 44[6-9]쪽|인쇄 450쪽/.test(r.text), "PDF 쪽이 인쇄 쪽으로 표시됨");
+    assert.match(r.text, /열이 어긋난 곳/);
+    assert.match(r.text, /436쪽 https:\/\/minwon\.aisen\.kr\/pages\/p446\.webp/);
+    assert.match(r.text, /목차\n- 가\. 공통/);
+  });
+  await check("업무안내: 표가 정상이면 표 안내 없음 (G01)", async () => {
+    const r = await call(c, "get_guide", { id: "G01" });
+    assert.ok(!r.text.includes("열이 어긋난"));
+  });
+  await check("업무안내 '처리기간' → G02(계산 방법), 관련에 G36", async () => {
+    const r = await call(c, "get_guide", { id: "처리기간" });
+    assert.match(r.text.split("\n")[0], /\(G02\)/);
+    assert.match(r.text, /관련 업무안내:.*G36/);
+  });
+  await check("검색 '처리기간' → G36 과 G02 둘 다", async () => {
+    const r = await call(c, "search_minwon", { query: "처리기간" });
+    assert.match(r.text, /G36 \[업무안내\]/);
+    assert.match(r.text, /G02 \[업무안내\] 민원의 처리 — .*처리기간의 계산 방법/);
+  });
+  await check("M07 처리과 칸 줄바꿈 정리", async () => {
+    const r = await call(c, "get_minwon", { id: "M07" });
+    assert.match(r.text, /\*\*처리과\(발급기관\)\*\* 각급 학교, 폐지학교 학적부 보관 기관 ·/);
+  });
   await check("잘못된 입력은 오류로", async () => {
     const r = await call(c, "get_minwon", { id: "M999" });
     assert.ok(r.isError);

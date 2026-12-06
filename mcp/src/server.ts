@@ -10,7 +10,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { estimateGraduation, guideMessage, judgeIdentity, judgeRule, ruleNeeds, type CellResult, type Ym } from "../../src/lib/judge";
 import type { Minwon, Rule } from "../../src/lib/types";
-import { formUrl, guideUrl, minwonUrl, pagesText, SITE, type McpData } from "./data";
+import { formUrl, guideUrl, minwonUrl, pagesText, printed, SITE, type McpData } from "./data";
 
 export const VERSION = "0.1.0";
 
@@ -43,8 +43,66 @@ function resolveMinwon(d: McpData, key: string): Minwon | undefined {
   return hit && hit.matchedAll && hit.doc.kind === "minwon" ? hit.doc.item : undefined;
 }
 
+/** 칸 안 줄바꿈(PDF 줄 넘김)을 띄어쓰기로 — 표시만 바꾸고 데이터는 그대로 */
+const oneLine = (s: string | undefined) => (s ?? "").replace(/\s*\n\s*/g, " ").trim();
+
+const pageImageUrl = (pdfPage: number) => `${SITE}/pages/p${pdfPage}.webp`;
+
+/** 원문 변환 흔적 정리: PAGE BREAK 삭제, PAGE: n(PDF 쪽) → 인쇄 쪽 표시, 나머지 HTML 주석 삭제 */
+export function cleanMarkdown(d: McpData, md: string): string {
+  return md
+    .replace(/^[ \t]*<!--\s*PAGE BREAK\s*-->[ \t]*$/gm, "")
+    .replace(/<!--\s*PAGE:\s*(\d+)\s*-->/g, (_, p: string) => `(편람 인쇄 ${printed(d, Number(p))}쪽)`)
+    .replace(/<!--[\s\S]*?-->/g, "")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+/** 병합 칸이 빠져 열이 어긋난 표가 있는가 — 한 표 안에서 칸 수가 머리줄과 다른 줄이 있으면 */
+export function hasBrokenTable(md: string): boolean {
+  let head = -1;
+  for (const raw of md.split("\n")) {
+    const l = raw.trim();
+    if (!l.startsWith("|")) {
+      head = -1;
+      continue;
+    }
+    if (/^\|[\s:|-]+\|?$/.test(l)) continue; // 구분줄 | --- |
+    const n = l.replace(/^\|/, "").replace(/\|$/, "").split("|").length;
+    if (head < 0) head = n;
+    else if (n !== head) return true;
+  }
+  return false;
+}
+
+/** 긴 업무안내 맨 위 목차 (## · ### 제목) */
+function toc(md: string): string {
+  const hs = md
+    .split("\n")
+    .filter((l) => /^#{2,3} /.test(l))
+    .map((l) => (l.startsWith("### ") ? `  - ${l.slice(4).trim()}` : `- ${l.slice(3).trim()}`));
+  return hs.length >= 3 ? `목차\n${hs.slice(0, 40).join("\n")}` : "";
+}
+
+/** 소제목(## · ###)에 검색어가 들어 있는 업무안내 — 소제목이 많이 맞는 순. 「처리기간」 → G02(처리기간·계산 방법) 처럼
+ *  본문 표에 단어가 많은 업무안내보다 그 주제를 다루는 업무안내를 먼저 잡기 위함 (웹 검색 로직은 그대로) */
+function guidesByHeading(d: McpData, query: string) {
+  const q = query.replace(/\s+/g, "");
+  if (q.length < 2) return [];
+  return d.bundle.guides
+    .map((g) => ({
+      g,
+      heads: g.markdown
+        .split("\n")
+        .filter((l) => /^#{2,3} /.test(l) && l.replace(/\s+/g, "").includes(q))
+        .map((l) => l.replace(/^#+\s*/, "").trim()),
+    }))
+    .filter((x) => x.heads.length)
+    .sort((a, b) => b.heads.length - a.heads.length);
+}
+
 function list(label: string, xs: string[] | undefined): string {
-  const v = (xs ?? []).map((x) => x.trim()).filter(Boolean);
+  const v = (xs ?? []).map((x) => oneLine(x)).filter(Boolean);
   return v.length ? `**${label}**\n${v.map((x) => `- ${x}`).join("\n")}\n` : "";
 }
 
@@ -56,12 +114,12 @@ function minwonDetail(d: McpData, m: Minwon): string {
   const alias = d.aliasOf.get(m.id);
   if (alias) out.push(`민원인 안내용 주소(휴대폰): ${SITE}/#/public/${alias}`);
   out.push("");
-  out.push(`**사무내용** ${m.summary}`);
-  out.push(`**처리기간** ${m.period || "편람에 적힌 값 없음 — 실무 기준 확인 필요"}`);
-  out.push(`**수수료** ${m.fee || "편람에 적힌 값 없음"}`);
+  out.push(`**사무내용** ${oneLine(m.summary)}`);
+  out.push(`**처리기간** ${oneLine(m.period) || "편람에 적힌 값 없음 — 실무 기준 확인 필요"}`);
+  out.push(`**수수료** ${oneLine(m.fee) || "편람에 적힌 값 없음"}`);
   out.push(`**신청방법** ${m.methods.join(", ") || "-"}`);
   out.push(`**접수처** ${m.receivers.join(", ") || "-"}`);
-  out.push(`**처리과(발급기관)** ${m.dept || "-"} · **결재** ${m.approval || "-"}`);
+  out.push(`**처리과(발급기관)** ${oneLine(m.dept) || "-"} · **결재** ${oneLine(m.approval) || "-"}`);
   out.push("");
   out.push(list("구비서류", m.documents));
   out.push(list("담당공무원 확인사항", m.officerChecks));
@@ -129,6 +187,12 @@ export function createServer(getData: () => McpData): McpServer {
       const d = getData();
       if (category && !d.categories.includes(category)) return fail(`없는 분류입니다: ${category}\n있는 분류: ${categories()}`);
       const hits = d.index.search(query, { category, limit: limit ?? 8 });
+      const shown = new Set(hits.map((h) => h.doc.item.id));
+      const byHead = category ? [] : guidesByHeading(d, query).filter((x) => !shown.has(x.g.id)).slice(0, 3);
+      const headPart = byHead.length
+        ? `\n\n소제목이 검색어와 맞는 업무안내 (get_guide 로 보기):\n${byHead.map((x) => `- ${x.g.id} [업무안내] ${x.g.title} — ${x.heads.slice(0, 3).map((h) => `「${h}」`).join(", ")}`).join("\n")}`
+        : "";
+      if (!hits.length && byHead.length) return text(`검색어 "${query}" — 민원은 찾지 못했습니다 (민원편람 ${d.bundle.edition})${headPart}`);
       if (!hits.length) return text(`"${query}"에 해당하는 민원을 민원편람(${d.bundle.edition})에서 찾지 못했습니다. 다른 말로 다시 검색하거나, 편람 범위 밖 업무라면 담당 부서 확인이 필요합니다.\n분류: ${categories()}`);
       const lines = hits.map((h) => {
         const it = h.doc.item;
@@ -140,10 +204,10 @@ export function createServer(getData: () => McpData): McpServer {
           // 요약 안의 줄바꿈(원문 그대로)은 목록 한 줄이 쪼개지지 않게 띄어쓰기로
           return `- ${m.id} ${m.title} [${m.category}] — ${m.summary.replace(/\s+/g, " ").trim()}${why} (처리기간 ${m.period || "-"}, 수수료 ${m.fee || "-"})`;
         }
-        return `- ${it.id} [업무안내] ${it.title} — ${h.snippet}`;
+        return `- ${it.id} [업무안내] ${it.title} — ${oneLine(h.snippet.replace(/<!--[\s\S]*?-->/g, " "))}`;
       });
       const partial = hits.every((h) => !h.matchedAll) ? "\n※ 검색어를 모두 포함한 결과는 없어 일부만 맞는 결과입니다." : "";
-      return text(`검색어 "${query}" — ${hits.length}건 (민원편람 ${d.bundle.edition})\n${lines.join("\n")}${partial}`);
+      return text(`검색어 "${query}" — ${hits.length}건 (민원편람 ${d.bundle.edition})\n${lines.join("\n")}${partial}${headPart}`);
     },
   );
 
@@ -253,21 +317,49 @@ export function createServer(getData: () => McpData): McpServer {
     "get_guide",
     {
       title: "업무안내",
-      description: "민원편람 앞부분 업무안내(민원 개요, 처리기간 계산, 접수·이송 등 38종)를 ID(G01~G38) 또는 제목으로 가져옵니다.",
+      description: "민원편람 앞부분 업무안내(민원 개요, 처리기간 계산, 접수·이송 등 38종)를 ID(G01~G38) 또는 제목으로 가져옵니다. 처리기간 계산 방법(기간 세는 법·공휴일 제외 등)은 G02 「민원의 처리」, 업무별 처리기간·신청방법·수수료를 모은 표는 G36 「민원처리 기준표」입니다.",
       inputSchema: { id: z.string().min(1).max(60).describe("업무안내 ID(예: G05) 또는 제목 일부") },
       annotations: { title: "업무안내", ...ro },
     },
     async ({ id }) => {
       const d = getData();
-      let g = d.guideById.get(id.trim().toUpperCase());
+      // 찾는 순서: ID → 제목에 포함 → 소제목에 포함(많이 맞는 순) → 검색
+      const key = id.trim();
+      const flat = key.replace(/\s+/g, "");
+      let g = d.guideById.get(key.toUpperCase());
+      const related: string[] = [];
       if (!g) {
-        const hit = d.index.search(id).find((h) => h.doc.kind === "guide");
-        if (hit && hit.doc.kind === "guide") g = hit.doc.item;
+        const byTitle = flat.length >= 2 ? d.bundle.guides.find((x) => x.title.replace(/\s+/g, "").includes(flat)) : undefined;
+        const byHead = guidesByHeading(d, key);
+        const bySearch = d.index
+          .search(key)
+          .filter((h) => h.doc.kind === "guide")
+          .map((h) => h.doc.item as (typeof d.bundle.guides)[number]);
+        g = byTitle ?? byHead[0]?.g ?? bySearch[0];
+        // 제목으로 찾았으면 제목이 같이 맞는 것만, 아니면 소제목이 맞는 것 + 검색 상위 2개
+        const others = byTitle
+          ? d.bundle.guides.filter((x) => x.title.replace(/\s+/g, "").includes(flat))
+          : [...byHead.map((y) => y.g), ...bySearch.slice(0, 2)];
+        for (const x of others) {
+          if (g && x.id !== g.id && !related.includes(`${x.id} ${x.title}`)) related.push(`${x.id} ${x.title}`);
+        }
       }
       if (!g) return fail(`"${id}" 업무안내를 찾지 못했습니다. 목록: ${d.bundle.guides.map((x) => `${x.id} ${x.title}`).join(", ")}`);
       const MAX = 12000;
-      const md = g.markdown.length > MAX ? `${g.markdown.slice(0, MAX)}\n\n…(이하 생략 — 전체는 웹에서 보기)` : g.markdown;
-      return text(`[${g.chapter}] ${g.title} (${g.id}) — 근거: ${pagesText(d, g.sourcePages)}\n웹에서 보기: ${guideUrl(g.id)}\n\n${md}`);
+      const clean = cleanMarkdown(d, g.markdown);
+      const md = clean.length > MAX ? `${clean.slice(0, MAX)}\n\n…(이하 생략 — 전체는 웹에서 보기)` : clean;
+      const head = [`[${g.chapter}] ${g.title} (${g.id}) — 근거: ${pagesText(d, g.sourcePages)}`, `웹에서 보기: ${guideUrl(g.id)}`];
+      if (hasBrokenTable(g.markdown)) {
+        head.push(
+          "",
+          "⚠ 이 업무안내의 표는 원문 PDF의 병합 칸이 변환 때 빠져 열이 어긋난 곳이 있습니다. ○·△ 표시나 값이 어느 열인지는 아래 원문 쪽 이미지로 확인하세요(표만 보고 추측하지 마세요).",
+          `원문 쪽 이미지: ${g.sourcePages.map((p) => `${printed(d, p)}쪽 ${pageImageUrl(p)}`).join(" · ")}`,
+        );
+      }
+      if (related.length) head.push(`관련 업무안내: ${related.slice(0, 4).join(" · ")}`);
+      const t = clean.length > 3000 ? toc(clean) : "";
+      if (t) head.push("", t);
+      return text(`${head.join("\n")}\n\n${md}`);
     },
   );
 

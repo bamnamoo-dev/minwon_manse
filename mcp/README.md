@@ -24,7 +24,7 @@
 cd mcp
 npm install
 npm run build        # dist/stdio.js, dist/http.js, dist/bundle.json 생성
-npm test             # 실제 MCP 통신으로 45개 점검 (build 는 매번 ../data 에서 bundle.json 을 새로 만든다)
+npm test             # 실제 MCP 통신으로 55개 점검 (build 는 매번 ../data 에서 bundle.json 을 새로 만든다)
 ```
 
 **Claude Desktop** — 설정 > 개발자 > 구성 편집(`claude_desktop_config.json`):
