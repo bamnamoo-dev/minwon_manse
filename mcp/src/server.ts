@@ -48,14 +48,16 @@ const oneLine = (s: string | undefined) => (s ?? "").replace(/\s*\n\s*/g, " ").t
 
 const pageImageUrl = (pdfPage: number) => `${SITE}/pages/p${pdfPage}.webp`;
 
-/** 원문 변환 흔적 정리: PAGE BREAK 삭제, PAGE: n(PDF 쪽) → 인쇄 쪽 표시, 나머지 HTML 주석 삭제 */
+/** 원문 변환 흔적 정리: PAGE BREAK 삭제, PAGE: n(PDF 쪽 — 그 쪽이 시작되는 자리) → 「── 여기부터 편람 n쪽 ──」(인쇄 쪽),
+ *  나머지 HTML 주석 삭제. 끝에 남은 쪽 표시(다음 업무안내가 시작되는 쪽)는 뺀다 */
 export function cleanMarkdown(d: McpData, md: string): string {
   return md
     .replace(/^[ \t]*<!--\s*PAGE BREAK\s*-->[ \t]*$/gm, "")
-    .replace(/<!--\s*PAGE:\s*(\d+)\s*-->/g, (_, p: string) => `(편람 인쇄 ${printed(d, Number(p))}쪽)`)
+    .replace(/<!--\s*PAGE:\s*(\d+)\s*-->/g, (_, p: string) => `\n── 여기부터 편람 ${printed(d, Number(p))}쪽 ──\n`)
     .replace(/<!--[\s\S]*?-->/g, "")
     .replace(/\n{3,}/g, "\n\n")
-    .trim();
+    .trim()
+    .replace(/\n*── 여기부터 편람 \d+쪽 ──$/, "");
 }
 
 /** 병합 칸이 빠져 열이 어긋난 표가 있는가 — 한 표 안에서 칸 수가 머리줄과 다른 줄이 있으면 */

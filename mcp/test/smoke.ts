@@ -125,8 +125,9 @@ async function suite(c: Client) {
     const r = await call(c, "get_guide", { id: "G36" });
     assert.match(r.text, /근거: 민원편람\(2026 개정판\) 435~440쪽/);
     assert.ok(!r.text.includes("<!--"), "HTML 주석이 남음");
-    assert.match(r.text, /\(편람 인쇄 436쪽\)/);
-    assert.ok(!/인쇄 44[6-9]쪽|인쇄 450쪽/.test(r.text), "PDF 쪽이 인쇄 쪽으로 표시됨");
+    assert.match(r.text, /\n── 여기부터 편람 436쪽 ──\n/);
+    assert.ok(!/편람 44[6-9]쪽|편람 450쪽/.test(r.text), "PDF 쪽이 인쇄 쪽으로 표시됨");
+    assert.ok(!r.text.includes("여기부터 편람 440쪽"), "끝의 다음 업무안내 쪽 표시가 남음");
     assert.match(r.text, /열이 어긋난 곳/);
     assert.match(r.text, /436쪽 https:\/\/minwon\.aisen\.kr\/pages\/p446\.webp/);
     assert.match(r.text, /목차\n- 가\. 공통/);
