@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<style>
+  @font-face { font-family: P; font-weight: 400; src: url("../../node_modules/pretendard/dist/web/static/woff2/Pretendard-Regular.woff2"); }
+  @font-face { font-family: P; font-weight: 600; src: url("../../node_modules/pretendard/dist/web/static/woff2/Pretendard-SemiBold.woff2"); }
+  @font-face { font-family: P; font-weight: 800; src: url("../../node_modules/pretendard/dist/web/static/woff2/Pretendard-ExtraBold.woff2"); }
+  :root { --paper:#f4f6f9; --ink:#141824; --ink2:#454c5b; --muted:#7c8392; --line:#e3e7ee; --accent:#2f56d6; --soft:#edf2ff; --navy:#142049; --navy2:#1d2c63; --cream:#fff8ec; --red:#d64545; --green:#1f9d6b; --amber:#d9930d; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1920px; height: 1080px; overflow: hidden; font-family: P, sans-serif; color: var(--ink); background: #000; }
+  #stage { position: absolute; inset: 0; overflow: hidden; }
+  .a { position: absolute; will-change: transform, opacity; }
+  .center { left: 0; right: 0; text-align: center; }
+  .card { background: #fff; border-radius: 28px; box-shadow: 0 20px 60px rgba(20,32,73,.18); }
+  .chip { display: inline-flex; align-items: center; gap: 14px; padding: 22px 36px; border-radius: 999px; font-weight: 600; font-size: 40px; }
+  .mono { font-family: Consolas, monospace; }
+  .tag { font-size: 30px; font-weight: 600; color: var(--accent); letter-spacing: .04em; }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<script>
+const $ = (html) => { const d = document.createElement("div"); d.innerHTML = html.trim(); return d.firstChild; };
+const stage = document.getElementById("stage");
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const ease = (x) => { x = clamp(x); return 1 - Math.pow(1 - x, 3); };
+const inout = (x) => { x = clamp(x); return x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+// 나타남(시작 s, 길이 d) × 사라짐(끝 e, 길이 d2)
+const vis = (t, s, d = .5, e = 1e9, d2 = .4) => ease((t - s) / d) * (1 - ease((t - (e - d2)) / d2));
+function show(el, o, { x = 0, y = 0, s = 1 } = {}) {
+  el.style.opacity = o; el.style.transform = `translate(${x}px, ${y}px) scale(${s})`;
+}
+function pop(el, t, s, e = 1e9, dy = 40) { const o = vis(t, s, .55, e); show(el, o, { y: (1 - ease((t - s) / .55)) * dy }); }
+function typed(el, text, t, s, cps = 14) { const n = clamp(Math.floor((t - s) * cps), 0, text.length); el.textContent = text.slice(0, n); }
+
+const SCENES = {};
+
+/* ───── 장면 1: 헛걸음 ───── */
+SCENES.s1 = { dur: 24, build() {
+  stage.style.background = "#0c1124";
+  const quote = stage.appendChild($(`<div class="a center" style="top:430px;font-size:84px;font-weight:800;color:#fff"></div>`));
+  const qsub = stage.appendChild($(`<div class="a center" style="top:560px;font-size:34px;color:#9aa6c8">민원 창구에서 자주 듣는 말</div>`));
+  // 길: 집 ↔ 학교
+  const road = stage.appendChild($(`<div class="a" style="left:360px;top:520px;width:1200px;height:8px;border-radius:4px;background:repeating-linear-gradient(90deg,#3a4a80 0 28px,transparent 28px 48px)"></div>`));
+  const home = stage.appendChild($(`<div class="a" style="left:230px;top:420px;width:200px;text-align:center;color:#fff"><div style="font-size:110px">🏠</div><div style="font-size:34px;font-weight:600">집</div></div>`));
+  const school = stage.appendChild($(`<div class="a" style="left:1490px;top:420px;width:200px;text-align:center;color:#fff"><div style="font-size:110px">🏫</div><div style="font-size:34px;font-weight:600">학교·교육청</div></div>`));
+  const walker = stage.appendChild($(`<div class="a" style="left:0;top:440px;font-size:80px">🚶</div>`));
+  const stamp = stage.appendChild($(`<div class="a" style="left:1340px;top:240px;padding:16px 30px;border:6px solid var(--red);color:var(--red);font-size:46px;font-weight:800;border-radius:14px;background:#fff;transform-origin:center">서류 누락</div>`));
+  const count = stage.appendChild($(`<div class="a center" style="top:700px;font-size:56px;font-weight:800;color:#fff"></div>`));
+  // 문장 2: 두 카드
+  const c1 = stage.appendChild($(`<div class="a card" style="left:200px;top:300px;width:700px;padding:50px 56px"><div class="tag">가족 대신 가면</div><div style="font-size:64px;font-weight:800;margin-top:18px">위임장 필요</div><div style="font-size:32px;color:var(--ink2);margin-top:14px">신분증·관계 증명 서류도</div></div>`));
+  const c2 = stage.appendChild($(`<div class="a card" style="left:1020px;top:300px;width:700px;padding:50px 56px"><div class="tag">졸업 연도에 따라</div><div style="font-size:64px;font-weight:800;margin-top:18px">온라인 발급 가능</div><div style="font-size:32px;color:var(--ink2);margin-top:14px">학교에 안 가도 되는 경우</div></div>`));
+  const hard = stage.appendChild($(`<div class="a center" style="top:720px;font-size:60px;font-weight:800;color:#fff">그런데, 미리 알기가 어렵습니다</div>`));
+  // 문장 4: 편람
+  const book = stage.appendChild($(`<div class="a" style="left:660px;top:250px;width:600px;height:600px"></div>`));
+  for (let i = 0; i < 9; i++) book.appendChild($(`<div class="a pg" style="left:${100 + i * 6}px;top:${40 + i * 4}px;width:400px;height:520px;background:#fff;border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.35);transform-origin:left center;padding:40px 36px"><div style="height:18px;width:60%;background:#d9deea;border-radius:4px"></div>${'<div style="height:12px;width:100%;background:#eceff4;border-radius:4px;margin-top:22px"></div>'.repeat(10)}</div>`));
+  const bookT = stage.appendChild($(`<div class="a center" style="top:880px;font-size:44px;font-weight:800;color:#fff">서울특별시교육청 「민원편람」 — 수백 쪽</div>`));
+  const bits = ["36쪽 신원 확인", "37-38쪽 발급 가능 연도", "131쪽 졸업증명서"].map((s, i) =>
+    stage.appendChild($(`<div class="a chip" style="left:${[180, 1300, 260][i]}px;top:${[230, 330, 640][i]}px;background:var(--soft);color:var(--accent)">${s}</div>`)));
+  return (t) => {
+    stage.style.background = "#0c1124";
+    typed(quote, "“서류가 없어서, 다시 오셔야 해요.”", t, .2, 12);
+    show(quote, 1 - ease((t - 3.4) / .5), { y: -ease((t - 3.4) / .5) * 120 });
+    show(qsub, vis(t, 1.6, .5, 3.9));
+    const w = vis(t, 3.6, .5, 11);
+    [road, home, school].forEach((e) => show(e, w));
+    // 걷기: 4.0→6.0 학교, 6.6 도장, 7.2→8.8 집, 8.8→10.4 다시 학교
+    const L = 330, R = 1500;
+    let x = L, flip = 1;
+    if (t < 4.1) x = L; else if (t < 6) x = L + (R - L) * inout((t - 4.1) / 1.9);
+    else if (t < 7.3) x = R; else if (t < 8.9) { x = R - (R - L) * inout((t - 7.3) / 1.6); flip = -1; }
+    else x = L + (R - L) * inout((t - 8.9) / 1.6);
+    walker.style.left = x + "px"; walker.style.opacity = w; walker.style.transform = `scaleX(${-flip})`;
+    const so = vis(t, 6.1, .25, 11);
+    stamp.style.opacity = so; stamp.style.transform = `rotate(-8deg) scale(${1 + (1 - ease((t - 6.1) / .3)) * .8})`;
+    count.textContent = t < 8.9 ? "1번째 방문" : "2번째 방문";
+    show(count, vis(t, 4.4, .4, 11));
+    count.style.color = t < 8.9 ? "#fff" : "#ffb4b4";
+    pop(c1, t, 11.2, 18.6); pop(c2, t, 12.6, 18.6);
+    show(hard, vis(t, 15.2, .5, 18.6), { y: (1 - ease((t - 15.2) / .5)) * 30 });
+    const bo = vis(t, 18.4, .6);
+    show(book, bo, { s: .9 + .1 * ease((t - 18.4) / .6) });
+    [...book.children].forEach((p, i) => {
+      const f = i < 6 ? ease((t - 19.2 - i * .3) / .5) : 0;
+      p.style.transform = `perspective(1200px) rotateY(${-f * 160}deg)`;
+      p.style.opacity = 1 - clamp((f - .6) / .3);
+      p.style.zIndex = 20 - i;
+    });
+    show(bookT, vis(t, 19, .5));
+    bits.forEach((b, i) => pop(b, t, 20 + i * .6));
+  };
+} };
+
+/* ───── 장면 2: 소개 ───── */
+SCENES.s2 = { dur: 17, build() {
+  stage.style.background = "linear-gradient(160deg,#142049,#1d2c63)";
+  const title = stage.appendChild($(`<div class="a center" style="top:220px;font-size:150px;font-weight:800;color:#fff;letter-spacing:-.02em">민원만세</div>`));
+  const sub = stage.appendChild($(`<div class="a center" style="top:410px;font-size:52px;font-weight:600;color:#c9d4ff">민원 신청 전에, 갈 곳과 챙길 서류를 미리</div>`));
+  const flow = stage.appendChild($(`<div class="a center" style="top:600px;display:flex;justify-content:center;align-items:center;gap:26px"></div>`));
+  const steps = ["💬 내 상황 말하기", "📍 갈 곳", "☑ 챙길 서류", "📖 편람 쪽수"];
+  const els = [];
+  steps.forEach((s, i) => {
+    if (i) els.push(flow.appendChild($(`<div style="font-size:54px;color:#7f8fc7">→</div>`)));
+    els.push(flow.appendChild($(`<div class="chip" style="background:${i ? '#fff' : '#ffd66b'};color:var(--navy)">${s}</div>`)));
+  });
+  const badge = stage.appendChild($(`<div class="a center" style="top:820px"><span style="display:inline-block;padding:20px 40px;border:3px solid #7f8fc7;border-radius:18px;color:#fff;font-size:38px;font-weight:600">근거: 서울특별시교육청 「민원편람」 2026 개정판</span></div>`));
+  return (t) => {
+    show(title, vis(t, .2, .8), { y: (1 - ease((t - .2) / .8)) * 40 });
+    show(sub, vis(t, 1.2, .7));
+    els.forEach((e, i) => { const s = 2.6 + i * .55; e.style.opacity = vis(t, s, .5); e.style.transform = `translateY(${(1 - ease((t - s) / .5)) * 30}px)`; });
+    show(badge, vis(t, 9.2, .6), { s: .94 + .06 * ease((t - 9.2) / .6) });
+  };
+} };
+
+/* ───── 사례 제목 카드(장면 3~6 앞) ───── */
+const CASES = {
+  c3: ["사례 1", "할머니가 10살 손주의 증명서를 대신 떼러 갈 때"],
+  c4: ["사례 2", "1995년 고등학교 졸업생의 졸업증명서"],
+  c5: ["사례 3", "2002년 졸업 — 편람 표의 경계 연도"],
+  c6: ["사례 4", "편람에 없는 업무를 물으면"],
+};
+for (const [k, [n, txt]] of Object.entries(CASES)) SCENES[k] = { dur: 2.6, build() {
+  stage.style.background = "var(--paper)";
+  const bar = stage.appendChild($(`<div class="a" style="left:0;top:0;height:1080px;width:24px;background:var(--accent)"></div>`));
+  const no = stage.appendChild($(`<div class="a" style="left:200px;top:380px;font-size:44px;font-weight:800;color:var(--accent)">${n}</div>`));
+  const tt = stage.appendChild($(`<div class="a" style="left:200px;top:450px;font-size:80px;font-weight:800;color:var(--ink)">${txt}</div>`));
+  const nt = stage.appendChild($(`<div class="a" style="left:200px;top:600px;font-size:32px;color:var(--muted)">실제 Be My Agent 빌더 화면 · 답을 기다리는 시간은 빨리 감기</div>`));
+  return (t) => {
+    show(bar, 1, { y: (1 - ease(t / .5)) * -1080 });
+    show(no, vis(t, .15, .4, 2.6, .3), { x: (1 - ease((t - .15) / .4)) * -60 });
+    show(tt, vis(t, .3, .45, 2.6, .3), { x: (1 - ease((t - .3) / .45)) * -60 });
+    show(nt, vis(t, .7, .4, 2.6, .3));
+  };
+} };
+
+/* ───── 장면 7: 근거 쪽 ───── */
+SCENES.s7 = { dur: 10, build() {
+  stage.style.background = "var(--paper)";
+  const left = stage.appendChild($(`<div class="a card" style="left:120px;top:300px;width:760px;padding:50px 56px">
+    <div class="tag">민원만세의 답</div>
+    <div style="font-size:38px;line-height:1.6;margin-top:20px;color:var(--ink2)">☑ 법정대리인의 위임장<br>☑ 법정대리인 신분증(사본 가능)<br>☑ 대리인 신분증<br>☑ 관계를 입증할 수 있는 서류</div>
+    <div style="margin-top:28px;font-size:40px;font-weight:800;color:var(--accent)">근거: 민원편람 36쪽</div></div>`));
+  const page = stage.appendChild($(`<div class="a" style="left:1000px;top:40px;width:750px;height:1000px;background:#fff;box-shadow:0 20px 60px rgba(20,32,73,.25);border-radius:6px;overflow:hidden">
+    <img src="../../public/pages/p46.webp" style="width:750px;height:1000px;display:block">
+    <div class="hl" style="position:absolute;left:${567 * .625}px;top:${593 * .625}px;width:${251 * .625}px;height:${283 * .625}px;border:6px solid var(--accent);border-radius:8px;background:rgba(47,86,214,.08)"></div>
+    <div class="hl2" style="position:absolute;left:${126 * .625}px;top:${1462 * .625}px;width:${76 * .625}px;height:${58 * .625}px;border:6px solid var(--red);border-radius:8px"></div></div>`));
+  const cap = stage.appendChild($(`<div class="a" style="left:1000px;top:1040px;width:750px;text-align:center;font-size:24px;color:var(--muted)">실제 편람 36쪽 (서울특별시교육청 민원편람 2026 개정판)</div>`));
+  const hl = page.querySelector(".hl"), hl2 = page.querySelector(".hl2");
+  return (t) => {
+    show(left, vis(t, .2, .6), { x: (1 - ease((t - .2) / .6)) * -60 });
+    show(page, vis(t, .6, .7), { x: (1 - ease((t - .6) / .7)) * 80 });
+    show(cap, vis(t, 1, .5));
+    hl.style.opacity = vis(t, 2.2, .4); hl2.style.opacity = vis(t, 1.4, .4);
+  };
+} };
+
+/* ───── 장면 8: 구성 ───── */
+SCENES.s8 = { dur: 15.5, build() {
+  stage.style.background = "var(--paper)";
+  const head = stage.appendChild($(`<div class="a center" style="top:90px;font-size:56px;font-weight:800">구성은 단순합니다</div>`));
+  const box = (x, y, w, h, title, sub, color = "#fff", tc = "var(--ink)") => stage.appendChild($(`<div class="a card" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;padding:34px 36px;background:${color};color:${tc}"><div style="font-size:40px;font-weight:800">${title}</div><div style="font-size:28px;margin-top:12px;opacity:.8;line-height:1.45">${sub}</div></div>`));
+  const user = box(80, 380, 330, 250, "💬 민원인", "내 상황을<br>말로 묻기");
+  const agent = box(520, 340, 400, 330, "Be My Agent", "빌더 에이전트<br>claude-sonnet-5-5<br>+ 민원인용 지시문", "var(--navy)", "#fff");
+  const mcp = box(1030, 230, 470, 560, "민원만세 MCP", "mcp.aisen.kr (직접 개발·운영)");
+  const tools = ["search_minwon · 민원 찾기", "get_minwon · 상세", "find_issuer · 발급처(연도)", "check_identity · 신원 확인", "get_guide · 업무안내"];
+  const tl = tools.map((s, i) => { const [a, b] = s.split(" · "); return mcp.appendChild($(`<div style="margin-top:${i ? 12 : 26}px;padding:14px 18px;background:var(--soft);border-radius:12px;font-size:26px;color:var(--accent);opacity:0"><span class="mono">${a}</span> · ${b}</div>`)); });
+  const data = box(1600, 340, 270, 330, "편람 데이터", "민원 91종<br>업무안내 38건<br>사람이 검수");
+  const arrows = [[410, 505, 110], [920, 505, 110], [1500, 505, 100]].map(([x, y, w]) => stage.appendChild($(`<div class="a" style="left:${x}px;top:${y - 4}px;width:${w}px;height:8px;background:var(--accent);border-radius:4px;transform-origin:left center"></div>`)));
+  const foot = stage.appendChild($(`<div class="a center" style="top:880px;font-size:40px;font-weight:600;color:var(--ink2)">답의 내용은 AI가 지어내지 않고, 검수한 편람 데이터에서만 꺼냅니다</div>`));
+  return (t) => {
+    show(head, vis(t, .1, .5));
+    pop(user, t, .5); pop(agent, t, 1.6); pop(mcp, t, 2.6); pop(data, t, 8.8);
+    arrows.forEach((a, i) => { const s = [1.2, 2.3, 9.4][i]; a.style.opacity = vis(t, s, .2); a.style.transform = `scaleX(${ease((t - s) / .5)})`; });
+    tl.forEach((e, i) => { e.style.opacity = vis(t, 3.6 + i * .7, .4); });
+    show(foot, vis(t, 10.2, .6));
+  };
+} };
+
+/* ───── 장면 9: 엔드포인트 + 마무리 ───── */
+SCENES.s9 = { dur: 14, build() {
+  stage.style.background = "var(--paper)";
+  const code = stage.appendChild($(`<div class="a" style="left:260px;top:250px;width:1400px;padding:50px 60px;background:#0f1530;border-radius:24px;color:#d7defa;font-size:36px;line-height:1.7" >
+    <div style="font-size:28px;color:#8f9bd0;margin-bottom:16px;font-family:P">운영 엔드포인트 호출 형식</div>
+    <div class="mono"><span style="color:#ffd66b">POST</span> &lt;운영 엔드포인트&gt;/agent/v1/run</div>
+    <div class="mono">x-api-key: <span style="background:#3a4366;color:#3a4366;border-radius:6px">●●●●●●●●●●●●●●●●</span></div>
+    <div class="mono">{"input_value": "졸업증명서 수수료는?", ...}</div></div>`));
+  const end = stage.appendChild($(`<div class="a" style="inset:0;background:linear-gradient(160deg,#142049,#1d2c63)"></div>`));
+  const t1 = end.appendChild($(`<div class="a center" style="top:330px;font-size:150px;font-weight:800;color:#fff">민원만세</div>`));
+  const t2 = end.appendChild($(`<div class="a center" style="top:530px;font-size:64px;font-weight:800;color:#ffd66b">두 번 걸음 하지 않게.</div>`));
+  const t3 = end.appendChild($(`<div class="a center" style="top:900px;font-size:28px;color:#9aa6c8">팀 민원메이트 · 서울특별시교육청 「민원편람」(2026 개정판) 기반 · 교육청 공식 서비스가 아닌 실무 보조 도구</div>`));
+  return (t) => {
+    show(code, vis(t, .2, .6, 5.2), { y: (1 - ease((t - .2) / .6)) * 40 });
+    end.style.opacity = ease((t - 4.9) / .6);
+    show(t1, vis(t, 5.2, .8), { s: .92 + .08 * ease((t - 5.2) / .8) });
+    show(t2, vis(t, 8.6, .6));
+    show(t3, vis(t, 9.4, .6));
+  };
+} };
+
+const name = new URLSearchParams(location.search).get("scene") || "s1";
+window.DURATION = SCENES[name].dur;
+window.render = SCENES[name].build();
+window.ready = Promise.all([document.fonts.load("400 40px P", "가"), document.fonts.load("600 40px P", "가"), document.fonts.load("800 40px P", "가"), ...[...document.images].map((i) => i.decode().catch(() => {}))]);
+window.render(0);
+</script>
+</body>
+</html>

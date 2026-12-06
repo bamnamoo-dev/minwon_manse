@@ -1,0 +1,8 @@
+*.mp3
+*.mp4
+*.srt
+*.vtt
+*.wav
+frames/
+rec/
+out/
