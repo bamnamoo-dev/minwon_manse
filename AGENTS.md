@@ -115,4 +115,7 @@
 - **`src/lib`(검색·판정)를 고치면 mcp 도 다시 빌드·점검**한다(로컬 MCP 는 빌드한 것을 씀). 데이터만 고친 경우 원격 서버는 웹 `bundle.json` 을 60분마다(`REFRESH_MINUTES`) 자동으로 받는다
 - 원칙: 답은 편람 데이터에서만(없으면 "편람에 없음"), 근거 쪽은 인쇄 쪽, 개인정보 입력란 금지(연도·월·나이·민원 이름만), 서버 로그에 검색어·입력값 금지, AI·외부 API 를 부르는 도구 추가 금지
 - 답이 이상하면 `server.ts` 의 도구 설명·안내문을 다듬는다. 검색 순위 문제는 `data/synonyms.json` + `src/lib/search.test.ts`(웹 검색도 같이 좋아짐)
-- npm 배포·MCP 레지스트리 등록·원격 서버(iwinv) 배포는 담당자 확인 후에만
+- **원격 서버 운영 중: https://mcp.aisen.kr/mcp** (2026-12-06, iwinv VPS — 챗봇 등 다른 서비스와 같은 서버). 구성·코드 갱신·되돌리기는 `mcp/README.md` 2절
+  - 서버의 기존 nginx 설정·서비스·포트는 건드리지 않는다(MCP 몫은 `minwon-mcp.service`, `sites-available/mcp.aisen.kr`, `/srv/minwon_manse`, `/opt/node22` 뿐). 서버 메모리가 빠듯해 메모리 상한 150MB
+  - 서버 접속·재시작·설정 변경은 담당자 확인 후에만. 서버 IP·계정은 저장소(공개)에 적지 않는다
+- npm 배포·MCP 레지스트리 등록은 담당자 확인 후에만

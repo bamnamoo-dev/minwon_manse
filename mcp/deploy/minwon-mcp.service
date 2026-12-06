@@ -1,23 +1,31 @@
-# systemd 서비스 예시 — /etc/systemd/system/minwon-mcp.service 로 복사
+# systemd 서비스 — /etc/systemd/system/minwon-mcp.service (2026-12-06 mcp.aisen.kr 에 실제로 쓰는 설정)
 #   sudo systemctl daemon-reload && sudo systemctl enable --now minwon-mcp
 #   상태: systemctl status minwon-mcp · 로그: journalctl -u minwon-mcp -f
+# Node 는 시스템에 설치하지 않고 /opt/node22 에 풀어 이 서비스만 씀 (다른 서비스에 영향 없음)
 [Unit]
 Description=minwon-manse MCP server
 After=network-online.target
+Wants=network-online.target
 
 [Service]
 WorkingDirectory=/srv/minwon_manse/mcp
-ExecStart=/usr/bin/node dist/http.js
+ExecStart=/opt/node22/bin/node dist/http.js
 Environment=PORT=8787
 Environment=HOST=127.0.0.1
 Environment=MINWON_BUNDLE=https://minwon.aisen.kr/data/bundle.json
 Environment=REFRESH_MINUTES=60
 Environment=RATE_LIMIT=60
 Environment=TRUST_PROXY=1
+Environment=NODE_OPTIONS=--max-old-space-size=96
+User=www-data
 Restart=always
 RestartSec=5
-User=www-data
+# 같은 서버의 다른 서비스 몫을 넘보지 않게 (평소 50MB 안팎)
+MemoryMax=150M
 NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
 
 [Install]
 WantedBy=multi-user.target

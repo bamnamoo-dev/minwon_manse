@@ -51,21 +51,36 @@ npm test             # 실제 MCP 통신으로 45개 점검 (build 는 매번 ..
 claude mcp add minwon-manse -- node C:\dev\minwon_manse\mcp\dist\stdio.js
 ```
 
+**설치 없이 원격 서버로** — Claude(웹·Desktop) 설정 > 커넥터 > 사용자 지정 커넥터 추가 → 주소 `https://mcp.aisen.kr/mcp` (아래 2절)
+
 npm 에 배포한 뒤에는 `"command": "npx", "args": ["-y", "minwon-manse-mcp"]` 로 바뀝니다.
 
-## 2. 원격 서버로 공개하기 (iwinv)
+## 2. 원격 서버 — https://mcp.aisen.kr/mcp (2026-12-06 운영 시작)
 
-주소 하나(`https://mcp.aisen.kr/mcp` 등)만 등록하면 누구나 쓰는 방식입니다.
+설치 없이 주소만 등록하면 누구나 쓰는 방식입니다. 서버는 iwinv VPS(Ubuntu 22.04, 다른 서비스와 함께 씀).
+
+| 항목 | 설정 |
+| --- | --- |
+| 주소 | `https://mcp.aisen.kr/mcp` (상태 확인 `/health`) — DNS: Vercel 의 aisen.kr 에 `mcp` A 기록 |
+| 실행 | `minwon-mcp.service` ([deploy/minwon-mcp.service](deploy/minwon-mcp.service)) — 127.0.0.1:8787, www-data, 메모리 상한 150MB |
+| Node | `/opt/node22` (시스템에 설치하지 않음 — 이 서비스만 씀) |
+| 파일 | `/srv/minwon_manse/mcp` — 저장소 전체가 아니라 빌드한 `dist/` + `package.json`·`package-lock.json` + `npm ci --omit=dev` |
+| nginx | `sites-available/mcp.aisen.kr` 한 파일 ([deploy/nginx-mcp.conf](deploy/nginx-mcp.conf)), 접속 기록 끔, 인증서 certbot(자동 갱신) |
+
+- `MINWON_BUNDLE` 이 웹 주소라 **웹에 배포된 데이터를 그대로** 받아 쓰고, 60분마다 새로 받습니다. **데이터만 고친 경우 서버에서 할 일 없음**(GitHub 푸시 → 웹 배포 → 60분 안에 MCP 반영).
+- 상태 없는(stateless) Streamable HTTP 입니다.
+
+**코드(`mcp/src`, `src/lib`)를 고친 경우 서버 갱신** — 이 PC에서:
 
 ```bash
-# 서버에서
-cd /srv/minwon_manse/mcp && npm ci && npm run build
-PORT=8787 MINWON_BUNDLE=https://minwon.aisen.kr/data/bundle.json TRUST_PROXY=1 node dist/http.js
+cd mcp && npm run build && npm test
+scp dist/http.js dist/stdio.js dist/bundle.json root@<서버>:/srv/minwon_manse/mcp/dist/
+# 라이브러리 버전을 바꿨으면 package.json·package-lock.json 도 올리고 서버에서
+#   cd /srv/minwon_manse/mcp && PATH=/opt/node22/bin:$PATH npm ci --omit=dev
+ssh root@<서버> "systemctl restart minwon-mcp && sleep 3 && curl -s 127.0.0.1:8787/health"
 ```
 
-- `MINWON_BUNDLE` 을 웹 주소로 두면 **웹에 배포된 데이터를 그대로** 받아 쓰고, 60분마다 새로 받습니다. 편람 수정은 GitHub 에만 하면 웹과 MCP가 같이 바뀝니다.
-- 상태 없는(stateless) Streamable HTTP 입니다. 주소: `/mcp`, 상태 확인: `/health`
-- 상시 실행·HTTPS 는 `deploy/` 의 systemd·nginx 예시를 참고하세요.
+- 되돌리기: `systemctl disable --now minwon-mcp` → `rm /etc/nginx/sites-enabled/mcp.aisen.kr` → `nginx -t && systemctl reload nginx` (다른 사이트 영향 없음)
 
 | 환경변수 | 기본 | 설명 |
 | --- | --- | --- |
