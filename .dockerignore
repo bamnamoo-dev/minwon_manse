@@ -1,0 +1,10 @@
+# Dockerfile(MCP 서버)에 필요 없는 것 — 이미지 빌드 맥락에서 뺀다
+**/node_modules
+mcp/dist
+.git
+source
+docs
+public/pages
+public/neis
+public/certsys
+public/data
