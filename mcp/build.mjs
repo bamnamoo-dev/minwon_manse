@@ -19,6 +19,16 @@ const common = {
 };
 await build({ ...common, entryPoints: ["src/stdio.ts"], outfile: "dist/stdio.js" }); // 첫 줄 #!/usr/bin/env node 는 src/stdio.ts 것이 그대로 남는다
 await build({ ...common, entryPoints: ["src/http.ts"], outfile: "dist/http.js" });
+// 컨테이너용(Dockerfile): 라이브러리까지 한 파일에 넣어 실행 이미지에 node_modules·npm 을 두지 않는다(취약점 검사 대상을 줄임)
+if (process.env.STANDALONE === "1") {
+  await build({
+    ...common,
+    external: [],
+    entryPoints: ["src/http.ts"],
+    outfile: "dist/server.mjs",
+    banner: { js: "import { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);" },
+  });
+}
 
 mkdirSync("dist", { recursive: true });
 copyFileSync(bundle, "dist/bundle.json");
