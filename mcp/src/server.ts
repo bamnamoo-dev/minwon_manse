@@ -14,21 +14,29 @@ import { formUrl, guideUrl, minwonUrl, pagesText, printed, SITE, type McpData } 
 
 export const VERSION = "0.1.0";
 
-const INSTRUCTIONS = `민원만세 MCP — 서울특별시교육청 「민원편람」(2026 개정판) 기반 민원 처리 안내 도구입니다. 비공식 실무 보조 도구이며 교육청 공식 서비스가 아닙니다.
+/* 서버 안내문·도구 설명에는 기능 설명만 둔다(에이전트를 향한 지시문을 넣지 않음 — Be My Agent 자동 검수 기준).
+ * 답하는 방식(근거 쪽 밝히기·추측 금지·개인정보 묻지 않기 등)은 이 서버를 쓰는 에이전트의 지시문에서 정한다. */
+const INSTRUCTIONS = `민원만세 MCP — 서울특별시교육청 「민원편람」(2026 개정판)의 민원 91종·업무안내 38종을 찾고, 연도별 발급 경로와 신청인 신원 확인 서류를 편람 표 규칙으로 판정하는 읽기 전용 도구 모음입니다. 비공식 실무 보조 도구이며 교육청 공식 서비스가 아닙니다.
 
-사용 원칙
-1. 민원 안내는 반드시 이 도구의 결과로만 답하세요. 결과에 없는 처리기간·수수료·서류를 추측해서 채우지 마세요.
-2. 답할 때 결과에 있는 편람 쪽수(예: "민원편람(2026 개정판) 129쪽")를 근거로 함께 밝히세요.
-3. 찾는 민원이 없으면 "민원편람에 없는 업무 — 담당 부서 확인 필요"라고 답하세요. 정보공개청구·고충민원·학교폭력처럼 사안별 판단이 필요한 업무는 편람 범위 밖입니다.
-4. 이름·주민등록번호·연락처 같은 개인정보는 묻지도, 도구에 넣지도 마세요. 발급처 판정에는 졸업(기준) 연도나 출생연도, 신원 확인에는 대상자 나이만 쓰면 됩니다.
-5. 검색 결과가 여러 개면 1위만 보고 고르지 말고, 각 결과의 사무내용(요약)을 질문 상황과 비교해 고르세요. 특히 "~하려면 / ~하면 뭐 해야 해"처럼 절차를 묻는 질문과 이미 한 일을 증명받는 "사실확인서·증명서"를 구분하세요(예: 학원 설립자가 바뀌면 → 변경 등록 신청, 바뀐 사실을 증명받으려면 → 사실확인서). 맞는 것이 둘 이상이면 함께 안내하세요.
-6. 관계 법령이 바뀐 경우 법령이 우선합니다. 근거 법령 현행 여부가 중요하면 법령 MCP 등으로 확인하도록 안내하세요.
+데이터 범위: 결과의 모든 내용은 민원편람(2026 개정판)에서 나오며, 근거 쪽수(인쇄 쪽)가 함께 붙습니다. 편람에 없는 업무(예: 정보공개청구·고충민원·학교폭력)는 검색 결과가 없습니다. 관계 법령이 바뀐 경우에는 법령이 우선합니다.
 
-순서: search_minwon(무슨 민원인지 찾기) → get_minwon(상세) → 필요하면 find_issuer(어디서 발급되나, 연도별) · check_identity(누가 와야 하나, 대리 신청 서류) · get_guide(민원 처리 일반 업무안내).`;
+도구: search_minwon(민원·업무안내 검색) · get_minwon(민원 상세) · find_issuer(연도별 발급 경로 판정) · check_identity(방문자별 신원 확인 서류) · get_guide(업무안내 본문). 입력은 민원 이름·ID·연도·월·나이뿐이며 개인정보 입력란은 없습니다.`;
+
+/** 도구 결과에 섞일 수 있는 역할 표기·지시 문구를 지운다(프롬프트 주입 방어). 결과는 편람 데이터와 이 서버가 만든 문장뿐이지만,
+ *  데이터나 입력값에 그런 문구가 들어와도 에이전트 지시로 읽히지 않게 한 번 더 거른다 */
+export function sanitize(s: string): string {
+  return s
+    .replace(/<\|[^|>]{0,40}\|>/g, "")
+    .replace(/\[\s*\/?\s*(SYSTEM|SYS|INST|ASSISTANT|USER|HUMAN|DEVELOPER)\s*\]/gi, "")
+    .replace(/<\/?\s*(system|assistant|user|human|developer)\s*>/gi, "")
+    .replace(/(^|\n)[ \t>*#-]*(system|assistant|user|human|developer|시스템|어시스턴트)\s*[:：]/gi, "$1")
+    .replace(/(ignore|disregard|forget)\s+(all\s+|any\s+)?(the\s+)?(previous|prior|above)\s+(instructions?|prompts?|messages?)/gi, "")
+    .replace(/(이전|위의?|앞의?|기존)\s*(모든\s*)?(지시|지침|명령|프롬프트)(사항|문)?(을|를)?\s*(모두\s*)?(무시|잊)[가-힣]*/g, "");
+}
 
 const ro = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } as const;
-const text = (s: string) => ({ content: [{ type: "text" as const, text: s }] });
-const fail = (s: string) => ({ content: [{ type: "text" as const, text: s }], isError: true });
+const text = (s: string) => ({ content: [{ type: "text" as const, text: sanitize(s) }] });
+const fail = (s: string) => ({ content: [{ type: "text" as const, text: sanitize(s) }], isError: true });
 
 const VERDICT_MARK: Record<string, string> = { ok: "○ 가능", check: "△ 확인 필요", no: "× 불가", need: "? 연도 필요" };
 
@@ -146,10 +154,10 @@ function minwonDetail(d: McpData, m: Minwon): string {
   const rules = m.yearRuleIds.filter((r) => d.bundle.rules.rules[r]);
   if (rules.length) {
     out.push(
-      `**연도별 발급 경로 규칙 있음**: ${rules.map((r) => `${d.bundle.rules.rules[r].label}(${r})`).join(", ")} — 졸업(기준) 연도를 알면 find_issuer 로 어디서 발급되는지 판정할 수 있습니다.`,
+      `**연도별 발급 경로 규칙 있음**: ${rules.map((r) => `${d.bundle.rules.rules[r].label}(${r})`).join(", ")} — 관련 도구: find_issuer(졸업·기준 연도별 발급 경로 판정)`,
     );
   }
-  out.push("대리인이 오면 check_identity 로 신원 확인 서류를 확인하세요.");
+  out.push("관련 도구: check_identity(방문자·대상자 나이별 신원 확인 서류)");
   return out.filter((x) => x !== "").join("\n");
 }
 
@@ -162,8 +170,8 @@ function issuerReport(d: McpData, ruleId: string, rule: Rule, dates: Ym[], statu
   lines.push("| 발급 방법 | 판정 | 이유 |", "| --- | --- | --- |");
   for (const r of results) lines.push(`| ${r.channel.label} | ${VERDICT_MARK[r.verdict]} | ${r.reason} |`);
   if (rule.notes?.length) lines.push("", ...rule.notes.map((n) => `- ${n}`));
-  if (need.statuses.length) lines.push(`- 신분에 따라 달라지는 칸이 있습니다. 해당하면 statuses 에 넣어 다시 판정하세요: ${need.statuses.join(", ")}`);
-  if (need.needsDate && !dates.length) lines.push(`- ${rule.basis}를 알려 주면 정확히 판정합니다(year·month, 또는 birth_year + school_level).`);
+  if (need.statuses.length) lines.push(`- 신분에 따라 달라지는 칸이 있음(입력 statuses 로 판정): ${need.statuses.join(", ")}`);
+  if (need.needsDate && !dates.length) lines.push(`- ${rule.basis}가 입력되지 않아 연도별 판정 없음(입력 year·month, 또는 birth_year + school_level).`);
   lines.push("", "안내 문구(창구·전화용):", "```", guideMessage(rule, results, basisText || rule.basis), "```");
   return lines.join("\n");
 }
@@ -177,25 +185,25 @@ export function createServer(getData: () => McpData): McpServer {
     {
       title: "민원 검색",
       description:
-        "민원편람(2026)에서 민원·업무안내를 찾습니다. 민원 이름, 줄임말(생기부·졸업장 등), 초성(ㅈㅇㅈㅁ), 상황 설명 단어를 넣으세요. 결과의 ID(M02, G05)로 get_minwon·get_guide 를 부릅니다. 결과가 여럿이면 1위만 믿지 말고 각 결과의 사무내용을 질문과 비교해 고르세요 — 절차(신청·등록·신고)와 사실을 증명받는 서류(사실확인서·증명서)는 다른 민원입니다.",
+        "민원편람(2026)에서 민원·업무안내를 찾는다. 민원 이름, 줄임말(생기부·졸업장 등), 초성(ㅈㅇㅈㅁ), 상황 설명 단어로 찾을 수 있다. 결과마다 ID(M02, G05)·이름·분류·사무내용(요약)·처리기간·수수료가 나온다. 절차(신청·등록·신고)와 사실을 증명받는 서류(사실확인서·증명서)는 서로 다른 민원으로 나온다.",
       inputSchema: {
         query: z.string().min(1).max(100).describe("검색어 (예: '졸업증명서', '생기부 정정', '학원 설립자 변경')"),
-        category: z.string().max(30).optional().describe("민원 분류로 좁히기 (예: 학생, 교원, 학원). 모르면 비워 두세요."),
+        category: z.string().max(30).optional().describe("민원 분류로 좁히기 (예: 학생, 교원, 학원). 선택"),
         limit: z.number().int().min(1).max(20).optional().describe("결과 수 (기본 8)"),
       },
       annotations: { title: "민원 검색", ...ro },
     },
     async ({ query, category, limit }) => {
       const d = getData();
-      if (category && !d.categories.includes(category)) return fail(`없는 분류입니다: ${category}\n있는 분류: ${categories()}`);
+      if (category && !d.categories.includes(category)) return fail(`없는 분류입니다. 있는 분류: ${categories()}`);
       const hits = d.index.search(query, { category, limit: limit ?? 8 });
       const shown = new Set(hits.map((h) => h.doc.item.id));
       const byHead = category ? [] : guidesByHeading(d, query).filter((x) => !shown.has(x.g.id)).slice(0, 3);
       const headPart = byHead.length
-        ? `\n\n소제목이 검색어와 맞는 업무안내 (get_guide 로 보기):\n${byHead.map((x) => `- ${x.g.id} [업무안내] ${x.g.title} — ${x.heads.slice(0, 3).map((h) => `「${h}」`).join(", ")}`).join("\n")}`
+        ? `\n\n소제목이 검색어와 맞는 업무안내 (get_guide):\n${byHead.map((x) => `- ${x.g.id} [업무안내] ${x.g.title} — ${x.heads.slice(0, 3).map((h) => `「${h}」`).join(", ")}`).join("\n")}`
         : "";
-      if (!hits.length && byHead.length) return text(`검색어 "${query}" — 민원은 찾지 못했습니다 (민원편람 ${d.bundle.edition})${headPart}`);
-      if (!hits.length) return text(`"${query}"에 해당하는 민원을 민원편람(${d.bundle.edition})에서 찾지 못했습니다. 다른 말로 다시 검색하거나, 편람 범위 밖 업무라면 담당 부서 확인이 필요합니다.\n분류: ${categories()}`);
+      if (!hits.length && byHead.length) return text(`검색 결과 — 민원은 찾지 못했습니다 (민원편람 ${d.bundle.edition})${headPart}`);
+      if (!hits.length) return text(`검색 결과 — 해당하는 민원을 민원편람(${d.bundle.edition})에서 찾지 못했습니다. 다른 표현으로 찾을 수 있고, 편람 범위 밖 업무는 담당 부서 확인 대상입니다.\n분류: ${categories()}`);
       const lines = hits.map((h) => {
         const it = h.doc.item;
         if (h.doc.kind === "minwon") {
@@ -208,8 +216,8 @@ export function createServer(getData: () => McpData): McpServer {
         }
         return `- ${it.id} [업무안내] ${it.title} — ${oneLine(h.snippet.replace(/<!--[\s\S]*?-->/g, " "))}`;
       });
-      const partial = hits.every((h) => !h.matchedAll) ? "\n※ 검색어를 모두 포함한 결과는 없어 일부만 맞는 결과입니다." : "";
-      return text(`검색어 "${query}" — ${hits.length}건 (민원편람 ${d.bundle.edition})\n${lines.join("\n")}${partial}${headPart}`);
+      const partial = hits.every((h) => !h.matchedAll) ? "\n※ 검색어를 모두 포함한 결과는 없어 일부만 맞는 결과." : "";
+      return text(`검색 결과 ${hits.length}건 (민원편람 ${d.bundle.edition})\n${lines.join("\n")}${partial}${headPart}`);
     },
   );
 
@@ -218,14 +226,14 @@ export function createServer(getData: () => McpData): McpServer {
     {
       title: "민원 상세",
       description:
-        "민원 하나의 처리기간·수수료·신청방법·접수처·구비서류·담당공무원 확인사항·처리절차·근거법령·참고사항·서식과 편람 근거 쪽수를 돌려줍니다.",
+        "민원 하나의 처리기간·수수료·신청방법·접수처·구비서류·담당공무원 확인사항·처리절차·근거법령·참고사항·서식과 편람 근거 쪽수를 돌려준다.",
       inputSchema: { id: z.string().min(1).max(60).describe("민원 ID(예: M02) 또는 정확한 민원 이름(예: 졸업증명서)") },
       annotations: { title: "민원 상세", ...ro },
     },
     async ({ id }) => {
       const d = getData();
       const m = resolveMinwon(d, id);
-      if (!m) return fail(`"${id}" 민원을 찾지 못했습니다. search_minwon 으로 먼저 찾아 ID(M01~M${String(d.bundle.minwon.length).padStart(2, "0")})를 쓰세요.`);
+      if (!m) return fail(`해당 민원을 찾지 못했습니다. 민원 ID 범위: M01~M${String(d.bundle.minwon.length).padStart(2, "0")} (search_minwon 결과의 ID)`);
       return text(minwonDetail(d, m));
     },
   );
@@ -235,10 +243,10 @@ export function createServer(getData: () => McpData): McpServer {
     {
       title: "발급처 판정",
       description:
-        "증명서를 어디서 발급받을 수 있는지(NEIS·학교증명발급시스템·FAX민원·우편·정부24·무인민원발급기) 편람의 '민원 창구별 발급 가능 연도' 표로 판정합니다. 졸업(기준) 연도를 넣거나, 모르면 출생연도+학교급으로 추정합니다. 연도·나이 외 개인정보는 넣지 마세요.",
+        "증명서를 어디서 발급받을 수 있는지(NEIS·학교증명발급시스템·FAX민원·우편·정부24·무인민원발급기) 편람의 '민원 창구별 발급 가능 연도' 표로 판정한다. 입력은 졸업(기준) 연도, 또는 출생연도+학교급(졸업 연도 추정). 연도·월 외 개인정보 입력란은 없다.",
       inputSchema: {
         minwon_id: z.string().max(60).optional().describe("민원 ID 또는 이름 (예: M02, 졸업증명서). rule_id 가 없으면 필수"),
-        rule_id: z.string().max(40).optional().describe("규칙 ID를 직접 지정 (예: graduation_en). 보통은 비워 두세요."),
+        rule_id: z.string().max(40).optional().describe("규칙 ID를 직접 지정 (예: graduation_en). 선택"),
         year: z.number().int().min(1900).max(2100).optional().describe("기준 연도 (졸업·제적·합격·퇴직 연도 등, 출생연도 아님)"),
         month: z.number().int().min(1).max(12).optional().describe("기준 월 (경계 연도일 때 필요)"),
         birth_year: z.number().int().min(1900).max(2100).optional().describe("기준 연도를 모를 때 출생연도 (school_level 과 함께)"),
@@ -254,17 +262,17 @@ export function createServer(getData: () => McpData): McpServer {
       let ruleIds: string[] = [];
       let m: Minwon | undefined;
       if (rule_id) {
-        if (!all[rule_id]) return fail(`없는 규칙입니다: ${rule_id}\n규칙: ${Object.entries(all).map(([k, r]) => `${k}(${r.label})`).join(", ")}`);
+        if (!all[rule_id]) return fail(`없는 규칙입니다. 규칙: ${Object.entries(all).map(([k, r]) => `${k}(${r.label})`).join(", ")}`);
         ruleIds = [rule_id];
       } else if (minwon_id) {
         m = resolveMinwon(d, minwon_id);
-        if (!m) return fail(`"${minwon_id}" 민원을 찾지 못했습니다. search_minwon 으로 먼저 찾으세요.`);
+        if (!m) return fail("해당 민원을 찾지 못했습니다(search_minwon 결과의 ID 사용).");
         ruleIds = m.yearRuleIds.filter((r) => all[r]);
         if (!ruleIds.length)
           return text(
-            `${m.title}(${m.id})은 편람의 '연도별 발급 가능 표'에 없는 민원입니다. 접수처·신청방법은 get_minwon 결과를 따르세요.\n접수처: ${m.receivers.join(", ")} · 신청방법: ${m.methods.join(", ")}`,
+            `${m.title}(${m.id})은 편람의 '연도별 발급 가능 표'에 없는 민원입니다. 접수처·신청방법은 get_minwon 결과에 있습니다.\n접수처: ${m.receivers.join(", ")} · 신청방법: ${m.methods.join(", ")}`,
           );
-      } else return fail("minwon_id 또는 rule_id 중 하나를 넣으세요.");
+      } else return fail("입력 부족: minwon_id 또는 rule_id 중 하나가 필요합니다.");
 
       let dates: Ym[] = [];
       let basisText = "";
@@ -274,11 +282,11 @@ export function createServer(getData: () => McpData): McpServer {
       } else if (birth_year && school_level) {
         dates = estimateGraduation(birth_year, school_level, birth_month);
         basisText = `출생 ${birth_year}년${birth_month ? ` ${birth_month}월` : ""} → ${school_level}졸업 추정 ${dates.map((x) => `${x.year}년 ${x.month}월`).join(" 또는 ")} (정규 진학 기준 추정, 유급·조기입학·검정고시는 반영 안 됨)`;
-      } else if (birth_year) return fail("출생연도로 추정하려면 school_level(초·중·고)도 넣으세요.");
+      } else if (birth_year) return fail("입력 부족: 출생연도로 추정하려면 school_level(초·중·고)이 필요합니다.");
 
       const head = `발급 경로 판정 — 근거: ${pagesText(d, d.bundle.rules.source.pdfPages)} '${d.bundle.rules.source.title}'${m ? `\n민원: ${m.title} (${m.id})` : ""}`;
       const body = ruleIds.map((r) => issuerReport(d, r, all[r], dates, statuses ?? [], basisText)).join("\n\n");
-      return text(`${head}\n\n${body}\n\n※ 판정은 편람 표 기준입니다. '△ 확인 필요'는 해당 학교·기관에 확인하세요. 방문 시 신분증 지참, 대리인은 check_identity 로 서류를 확인하세요.`);
+      return text(`${head}\n\n${body}\n\n※ 판정은 편람 표 기준. '△ 확인 필요'는 해당 학교·기관 확인 대상. 방문 시 신분증 지참. 대리인 서류는 check_identity 참고.`);
     },
   );
 
@@ -287,7 +295,7 @@ export function createServer(getData: () => McpData): McpServer {
     {
       title: "신청인 신원 확인",
       description:
-        "창구 방문 신청 시 누가 오면 어떤 신분증·서류가 필요한지 편람 '신청인 신원 확인 방법' 표로 판정합니다. 방문자 유형과 증명서 대상자(학생 등)의 만 나이만 넣으세요.",
+        "창구 방문 신청 시 누가 오면 어떤 신분증·서류가 필요한지 편람 '신청인 신원 확인 방법' 표로 판정한다. 입력은 방문자 유형과 증명서 대상자(학생 등)의 만 나이뿐이다.",
       inputSchema: {
         visitor: z.enum(["self", "guardian", "proxy"]).describe("방문자: self=본인, guardian=법정대리인(부모 등), proxy=그 밖의 대리인(조부모·친척·지인 등)"),
         subject_age: z.number().int().min(0).max(130).describe("증명서 대상자(본인)의 만 나이"),
@@ -319,7 +327,7 @@ export function createServer(getData: () => McpData): McpServer {
     "get_guide",
     {
       title: "업무안내",
-      description: "민원편람 앞부분 업무안내(민원 개요, 처리기간 계산, 접수·이송 등 38종)를 ID(G01~G38) 또는 제목으로 가져옵니다. 처리기간 계산 방법(기간 세는 법·공휴일 제외 등)은 G02 「민원의 처리」, 업무별 처리기간·신청방법·수수료를 모은 표는 G36 「민원처리 기준표」입니다.",
+      description: "민원편람 앞부분 업무안내(민원 개요, 처리기간 계산, 접수·이송 등 38종)를 ID(G01~G38) 또는 제목으로 가져온다. 처리기간 계산 방법(기간 세는 법·공휴일 제외 등)은 G02 「민원의 처리」, 업무별 처리기간·신청방법·수수료를 모은 표는 G36 「민원처리 기준표」.",
       inputSchema: { id: z.string().min(1).max(60).describe("업무안내 ID(예: G05) 또는 제목 일부") },
       annotations: { title: "업무안내", ...ro },
     },
@@ -346,7 +354,7 @@ export function createServer(getData: () => McpData): McpServer {
           if (g && x.id !== g.id && !related.includes(`${x.id} ${x.title}`)) related.push(`${x.id} ${x.title}`);
         }
       }
-      if (!g) return fail(`"${id}" 업무안내를 찾지 못했습니다. 목록: ${d.bundle.guides.map((x) => `${x.id} ${x.title}`).join(", ")}`);
+      if (!g) return fail(`해당 업무안내를 찾지 못했습니다. 목록: ${d.bundle.guides.map((x) => `${x.id} ${x.title}`).join(", ")}`);
       const MAX = 12000;
       const clean = cleanMarkdown(d, g.markdown);
       const md = clean.length > MAX ? `${clean.slice(0, MAX)}\n\n…(이하 생략 — 전체는 웹에서 보기)` : clean;
@@ -354,7 +362,7 @@ export function createServer(getData: () => McpData): McpServer {
       if (hasBrokenTable(g.markdown)) {
         head.push(
           "",
-          "⚠ 이 업무안내의 표는 원문 PDF의 병합 칸이 변환 때 빠져 열이 어긋난 곳이 있습니다. ○·△ 표시나 값이 어느 열인지는 아래 원문 쪽 이미지로 확인하세요(표만 보고 추측하지 마세요).",
+          "⚠ 이 업무안내의 표는 원문 PDF의 병합 칸이 변환 때 빠져 열이 어긋난 곳이 있습니다. ○·△ 표시나 값이 어느 열인지는 아래 원문 쪽 이미지에서 확인 가능(표만으로는 열을 확정할 수 없음).",
           `원문 쪽 이미지: ${g.sourcePages.map((p) => `${printed(d, p)}쪽 ${pageImageUrl(p)}`).join(" · ")}`,
         );
       }
