@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { categoryTint } from "../lib/colors";
-import { publicMinwonHref, usePublicData, type PublicData } from "../lib/data";
+import { publicHomeHref, publicMinwonHref, publicPath, usePublicData, type PublicData } from "../lib/data";
 import { href, replaceHash, type Route } from "../lib/router";
 import { useTitle } from "../lib/title";
 import type { PublicMinwon } from "../lib/types";
@@ -17,10 +17,13 @@ import { PublicDetail } from "./PublicDetail";
  * 담당자용 묶음(bundle.json)은 받지 않고 bundle_public.json 만 받는다.
  */
 
+/** 대국민 라우트 경로 조각 — #/public/<...> 와 대국민 전용 진입 #/<...> 둘 다 지원 */
+const publicSegments = (path: string[]) => (path[0] === "public" ? path.slice(1) : path);
+
 export function PublicApp({ route }: { route: Route }) {
   const { data, error } = usePublicData();
   // 탭 제목: 「졸업증명서 — 민원 서류 안내」 (링크 공유·북마크 때 보이는 이름)
-  const [, a, b] = route.path;
+  const [a, b] = publicSegments(route.path);
   const id = a === "m" ? b : a ? data?.bundle.links[a] : undefined;
   const name = id ? data?.minwonById.get(id)?.title.replace(/ 신청$/, "") : undefined;
   useTitle(name ? `${name} — 민원 서류 안내` : "민원 서류 안내");
@@ -28,7 +31,7 @@ export function PublicApp({ route }: { route: Route }) {
     <div className="flex min-h-screen flex-col bg-paper">
       <header className="no-print sticky top-0 z-20 bg-navy text-white">
         <div className="mx-auto flex h-13 max-w-2xl items-center gap-2 px-4">
-          <a href="#/public" className="flex items-center gap-2 text-white hover:opacity-90">
+          <a href={publicHomeHref()} className="flex items-center gap-2 text-white hover:opacity-90">
             <span className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-white text-[13px] font-bold text-navy">민</span>
             <span className="text-[17px] font-bold tracking-[-0.02em]">민원 서류 안내</span>
           </a>
@@ -55,7 +58,7 @@ export function PublicApp({ route }: { route: Route }) {
 }
 
 function PublicPage({ data, route }: { data: PublicData; route: Route }) {
-  const [, a, b] = route.path;
+  const [a, b] = publicSegments(route.path);
   if (a) {
     const id = a === "m" ? b : data.bundle.links[a];
     const m = id ? data.minwonById.get(id) : undefined;
@@ -70,10 +73,10 @@ function PublicHome({ data, q, open }: { data: PublicData; q: string; open: numb
   const [input, setInput] = useState(q);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  // 입력 → 주소(#/public?q=) — 뒤로가기로 결과 복귀. 검색어는 해시라 서버로 가지 않는다
+  // 입력 → 주소(#/public?q= 또는 #/?q=) — 뒤로가기로 결과 복귀. 검색어는 해시라 서버로 가지 않는다
   useEffect(() => {
     const t = setTimeout(() => {
-      if (input.trim() !== q.trim()) replaceHash(href("/public", { q: input.trim() || undefined }));
+      if (input.trim() !== q.trim()) replaceHash(href(publicPath(), { q: input.trim() || undefined }));
     }, 200);
     return () => clearTimeout(t);
   }, [input, q]);
@@ -158,7 +161,7 @@ function PublicHome({ data, q, open }: { data: PublicData; q: string; open: numb
               {data.bundle.quick.map((qb, i) => (
                 <a
                   key={qb.label}
-                  href={open === i ? "#/public" : href("/public", { k: String(i) })}
+                  href={open === i ? publicHomeHref() : href(publicPath(), { k: String(i) })}
                   aria-expanded={open === i}
                   className={`flex min-h-14 items-center justify-center rounded-lg px-2 text-center text-[15px] font-semibold break-keep ring-1 transition ${
                     open === i ? "bg-accent text-white ring-accent" : "bg-surface text-ink ring-line-strong hover:ring-accent"
@@ -266,7 +269,7 @@ function PublicNotFound() {
   return (
     <div className="p-12 text-center">
       <p className="break-keep text-ink-2">찾는 안내가 없습니다. 주소가 바뀌었을 수 있어요.</p>
-      <a href="#/public" className="mt-3 inline-block text-sm font-medium text-accent underline">
+      <a href={publicHomeHref()} className="mt-3 inline-block text-sm font-medium text-accent underline">
         처음 화면으로
       </a>
     </div>

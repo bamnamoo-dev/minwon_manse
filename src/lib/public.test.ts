@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { assetBase, isPublicOnly, publicHomeHref, publicMinwonHref, publicPath } from "./data";
 import { ruleNeeds } from "./judge";
 import type { Bundle, PublicBundle } from "./types";
 
@@ -107,5 +108,35 @@ describe("대국민 판별기 안내 문구 조건", () => {
     expect(ruleNeeds(pub.rules.rules.enrollment_ko).needsDate).toBe(false);
     expect(ruleNeeds(pub.rules.rules.employment).needsDate).toBe(false);
     expect(ruleNeeds(pub.rules.rules.graduation_ko).needsDate).toBe(true);
+  });
+});
+
+describe("대국민 전용 진입(aisen.kr/minwon) 경로 계산", () => {
+  const aliasOf = new Map([["M02", "cert-graduation"]]);
+  const g = globalThis as unknown as { window?: { __PUBLIC_BASE__?: string } };
+  const prevWindow = g.window;
+
+  afterEach(() => {
+    if (prevWindow === undefined) delete g.window;
+    else g.window = prevWindow;
+  });
+
+  it("기본 진입(minwon.aisen.kr)에서는 #/public 접두사를 쓴다", () => {
+    g.window = {};
+    expect(isPublicOnly()).toBe(false);
+    expect(publicHomeHref()).toBe("#/public");
+    expect(publicPath()).toBe("/public");
+    expect(publicMinwonHref(aliasOf, "M02")).toBe("#/public/cert-graduation");
+    expect(publicMinwonHref(aliasOf, "M21")).toBe("#/public/m/M21");
+  });
+
+  it("대국민 전용 진입(__PUBLIC_BASE__='/minwon/')에서는 #/ 접두사와 /minwon/ 자산 경로를 쓴다", () => {
+    g.window = { __PUBLIC_BASE__: "/minwon/" };
+    expect(isPublicOnly()).toBe(true);
+    expect(assetBase()).toBe("/minwon/");
+    expect(publicHomeHref()).toBe("#/");
+    expect(publicPath()).toBe("/");
+    expect(publicMinwonHref(aliasOf, "M02")).toBe("#/cert-graduation");
+    expect(publicMinwonHref(aliasOf, "M21")).toBe("#/m/M21");
   });
 });
