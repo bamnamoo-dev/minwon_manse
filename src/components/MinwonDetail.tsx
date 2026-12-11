@@ -194,15 +194,16 @@ export function MinwonDetail({ data, m }: { data: AppData; m: Minwon }) {
 }
 
 /**
- * 민원인 안내 주소 복사 — 전화 문의 때 문자로 보낼 대국민 화면 주소(#/public/<별칭>).
+ * 민원인 안내 주소 복사 — 전화 문의 때 문자로 보낼 대국민 화면 주소.
  * 고정 별칭이 있는 민원만(data/public_links.json): 별칭 없는 #/public/m/ID 는 개정판에서 번호가 바뀌면 다른 민원을 가리키므로 보내지 않는다.
- * 주소는 지금 열린 사이트 기준(배포본이면 minwon.aisen.kr) — 도메인을 코드에 적지 않는다.
+ * baseUrl 이 data/public_links.json 에 있으면 `<baseUrl>#/<별칭>`, 없으면 지금 열린 사이트 기준 `#/public/<별칭>` — 도메인을 코드에 적지 않는다.
  */
 function PublicLinkCopy({ data, id }: { data: AppData; id: string }) {
   const [copied, setCopied] = useState(false);
   const alias = Object.entries(data.bundle.publicLinks ?? {}).find(([, v]) => v === id)?.[0];
   if (!alias) return null;
-  const url = `${window.location.origin}${window.location.pathname}#/public/${alias}`;
+  const baseUrl = data.bundle.publicBaseUrl?.replace(/\/+$/, "");
+  const url = baseUrl ? `${baseUrl}#/${alias}` : `${window.location.origin}${window.location.pathname}#/public/${alias}`;
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(url);

@@ -124,6 +124,8 @@ const manuals = {
   certsys: read("data/manuals/certsys.json"),
 };
 
+const publicLinksFile = read("data/public_links.json") as { baseUrl?: string; links: Record<string, string> };
+
 const bundle = {
   version: `${edition.label} 민원편람`,
   edition: edition.label as string,
@@ -138,7 +140,8 @@ const bundle = {
   formsCommon,
   formsLibrary: formsLibrary(),
   // 대국민 고정 주소 별칭 → 민원 ID — 담당자 상세의 「안내 주소 복사」(전화·문자 안내용)
-  publicLinks: read("data/public_links.json").links as Record<string, string>,
+  publicLinks: publicLinksFile.links,
+  ...(publicLinksFile.baseUrl ? { publicBaseUrl: publicLinksFile.baseUrl } : {}),
 };
 
 mkdirSync(join(ROOT, "public/data"), { recursive: true });

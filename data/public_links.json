@@ -8,6 +8,7 @@
     ],
     "status": "담당자 확정 2026-11-27"
   },
+  "baseUrl": "https://aisen.kr/minwon",
   "links": {
     "cert-enrollment": "M01",
     "cert-graduation": "M02",

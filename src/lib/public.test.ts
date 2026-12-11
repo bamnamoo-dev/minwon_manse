@@ -69,9 +69,10 @@ describe("대국민용 묶음", () => {
     }
   });
 
-  it("담당자 묶음에 안내 주소 복사용 별칭이 있고 대국민 묶음과 같다", () => {
+  it("담당자 묶음에 안내 주소 복사용 별칭과 기준 주소가 있고 대국민 묶음과 같다", () => {
     expect(full.publicLinks["cert-graduation"]).toBe("M02");
     expect(pub.links).toEqual(full.publicLinks);
+    expect(full.publicBaseUrl).toMatch(/^https?:\/\/[^#\s]+[^/#\s]$/);
   });
 });
 
