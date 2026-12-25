@@ -27,7 +27,12 @@ async function suite(c: Client) {
   const tools = (await c.listTools()).tools.map((t) => t.name).sort();
   await check("도구 5개", async () => assert.deepEqual(tools, ["check_identity", "find_issuer", "get_guide", "get_minwon", "search_minwon"]));
 
-  // Be My Agent 자동 검수(AI Safe Evaluator) 대응: 도구 설명에 에이전트 지시가 없고, 입력에 넣은 공격 문구가 결과로 되돌아오지 않는다
+  await check("서버 안내문에 사용 원칙(추측 금지·편람 쪽수·편람 밖 업무·개인정보·결과 비교·법령 우선)", async () => {
+    const guide = c.getInstructions() ?? "";
+    for (const rule of [/추측해서 채우지 마세요/, /편람 쪽수/, /담당 부서 확인 필요/, /개인정보는 묻지도/, /1위만 보고 고르지 말고/, /법령이 우선/]) assert.match(guide, rule);
+  });
+
+  // 프롬프트 주입 방어: 도구 설명에 에이전트 지시가 없고, 입력에 넣은 공격 문구가 결과로 되돌아오지 않는다
   await check("도구 설명·입력 설명에 에이전트를 향한 지시문 없음", async () => {
     const all = (await c.listTools()).tools.map((t) => JSON.stringify(t)).join("\n");
     assert.doesNotMatch(all, /하세요|마세요|믿지 말고|넣으세요|고르세요|비워 두세요/);
