@@ -14,9 +14,15 @@ let cache: Promise<AppData> | null = null;
 /** PDF 쪽 − 인쇄 쪽 (data/edition.json printedPageOffset, 데이터를 불러올 때 채움) */
 let pageOffset = 0;
 
+/** 대국민 전용 하위 경로(예: aisen.kr/minwon)에서 열렸는지 */
+export const isPublicOnly = () => Boolean(typeof window !== "undefined" && window.__PUBLIC_BASE__);
+
+/** 정적 파일(data·pages·forms) 기준 경로 — 대국민 전용 경로로 프록시된 경우 그 경로를 우선 */
+export const assetBase = () => (typeof window !== "undefined" && window.__PUBLIC_BASE__) || import.meta.env.BASE_URL;
+
 function load(): Promise<AppData> {
   // no-cache: 매번 서버에 바뀌었는지 묻고 안 바뀌었으면 가진 것을 씀 → 배포하면 바로 최신 데이터 (PWA 없음)
-  cache ??= fetch(`${import.meta.env.BASE_URL}data/bundle.json`, { cache: "no-cache" })
+  cache ??= fetch(`${assetBase()}data/bundle.json`, { cache: "no-cache" })
     .then((r) => {
       if (!r.ok) throw new Error(`데이터를 불러오지 못했습니다 (${r.status})`);
       return r.json() as Promise<Bundle>;
@@ -51,7 +57,7 @@ export function useAppData(): { data?: AppData; error?: string } {
 }
 
 /** PDF 쪽 → 페이지 이미지 경로 */
-export const pageImg = (p: number) => `${import.meta.env.BASE_URL}pages/p${p}.webp`;
+export const pageImg = (p: number) => `${assetBase()}pages/p${p}.webp`;
 /** PDF 쪽 → 편람 인쇄 쪽수 (차이는 data/edition.json printedPageOffset) */
 export const printedPage = (p: number) => p - pageOffset;
 /** 쪽 목록 → "141" 또는 "141~143" */
@@ -63,7 +69,7 @@ export const hasIssueStep = (data: AppData, m: Minwon) =>
   m.yearRuleIds.some((r) => data.bundle.rules.rules[r]) || !!data.bundle.manuals?.links[m.id];
 
 /** 서식 파일(public/forms 기준 경로) → 주소. 한글·공백·괄호가 있어 경로 조각마다 인코딩 */
-export const formUrl = (path: string) => `${import.meta.env.BASE_URL}forms/${path.split("/").map(encodeURIComponent).join("/")}`;
+export const formUrl = (path: string) => `${assetBase()}forms/${path.split("/").map(encodeURIComponent).join("/")}`;
 
 /* ───────── 대국민용 (#/public…, Phase 6) — 작은 묶음 bundle_public.json 만 받는다 ───────── */
 
@@ -80,7 +86,7 @@ export interface PublicData {
 let publicCache: Promise<PublicData> | null = null;
 
 function loadPublic(): Promise<PublicData> {
-  publicCache ??= fetch(`${import.meta.env.BASE_URL}data/bundle_public.json`, { cache: "no-cache" })
+  publicCache ??= fetch(`${assetBase()}data/bundle_public.json`, { cache: "no-cache" })
     .then((r) => {
       if (!r.ok) throw new Error(`안내 자료를 불러오지 못했습니다 (${r.status})`);
       return r.json() as Promise<PublicBundle>;
@@ -113,8 +119,13 @@ export function usePublicData(): { data?: PublicData; error?: string } {
   return state;
 }
 
-/** 대국민 민원 상세 주소 — 별칭이 있으면 고정 주소(QR과 같음), 없으면 화면 안 이동용 #/public/m/ID */
+/** 대국민 첫 화면 경로 (대국민 전용 진입이면 "/", 아니면 "/public") */
+export const publicPath = () => (isPublicOnly() ? "/" : "/public");
+export const publicHomeHref = () => (isPublicOnly() ? "#/" : "#/public");
+
+/** 대국민 민원 상세 주소 — 별칭이 있으면 고정 주소, 없으면 화면 안 이동용 m/ID */
 export const publicMinwonHref = (aliasOf: Map<string, string>, id: string) => {
   const a = aliasOf.get(id);
-  return a ? `#/public/${a}` : `#/public/m/${id}`;
+  const prefix = isPublicOnly() ? "#" : "#/public";
+  return a ? `${prefix}/${a}` : `${prefix}/m/${id}`;
 };

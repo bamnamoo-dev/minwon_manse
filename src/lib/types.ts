@@ -175,6 +175,8 @@ export interface Bundle {
   manuals: Manuals;
   /** 대국민 고정 주소 별칭 → 민원 ID (data/public_links.json) */
   publicLinks: Record<string, string>;
+  /** 민원인 안내 주소 복사 기준 URL (예: "https://aisen.kr/minwon" — data/public_links.json) */
+  publicBaseUrl?: string;
   /** 여러 민원에 공통으로 쓰는 서식(예: 위임장) */
   formsCommon?: Record<string, FormFile>;
   /** 서식함 — public/forms 폴더 전체 */

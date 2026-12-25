@@ -199,7 +199,12 @@ else {
   /* 대국민용 별칭·상황별 버튼 (data/public_links.json, data/public_quick.json — Phase 6)
      별칭은 QR 코드에 인쇄되는 고정 주소라 형식·중복·가리키는 민원을 엄격히 검사한다 */
   const raw = readFileSync(join(ROOT, "data/public_links.json"), "utf-8");
-  const links = (JSON.parse(raw) as { links: Record<string, string> }).links;
+  const parsedLinks = JSON.parse(raw) as { baseUrl?: unknown; links: Record<string, string> };
+  if (parsedLinks.baseUrl !== undefined) {
+    if (typeof parsedLinks.baseUrl !== "string" || !/^https?:\/\/[^#\s]+[^/#\s]$/.test(parsedLinks.baseUrl))
+      errors.push(`public_links.json: baseUrl 은 http(s):// 로 시작하고 끝에 / 나 # 이 없어야 함 (${String(parsedLinks.baseUrl)})`);
+  }
+  const links = parsedLinks.links;
   // JSON.parse 는 같은 키가 두 번 있으면 뒤의 것만 남기므로 원문에서 직접 센다
   const keyCount = new Map<string, number>();
   for (const [, k] of raw.matchAll(/^\s*"([^"]+)"\s*:\s*"M\d+"/gm)) keyCount.set(k, (keyCount.get(k) ?? 0) + 1);

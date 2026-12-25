@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { categoryTint } from "../lib/colors";
-import { formUrl, pageRange, printedPage, type PublicData } from "../lib/data";
+import { formUrl, pageRange, printedPage, publicHomeHref, type PublicData } from "../lib/data";
 import type { PublicMinwon } from "../lib/types";
 import { ArrowLeftIcon, DownloadIcon, EyeIcon, FileTextIcon } from "./Icons";
 import { IdentityJudge, IssuanceJudge } from "./Judge";
@@ -36,7 +36,7 @@ export function PublicDetail({ data, m }: { data: PublicData; m: PublicMinwon })
     <div>
       <NavyHero>
         <div className="flex items-center justify-between">
-          <a href="#/public" className="-ml-1 inline-flex items-center gap-1 text-[13px] font-medium text-white/75 hover:text-white">
+          <a href={publicHomeHref()} className="-ml-1 inline-flex items-center gap-1 text-[13px] font-medium text-white/75 hover:text-white">
             <ArrowLeftIcon size={15} />
             처음으로
           </a>

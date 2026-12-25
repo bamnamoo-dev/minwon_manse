@@ -6,14 +6,14 @@ import { JudgePage } from "./components/Judge";
 import { MinwonDetail } from "./components/MinwonDetail";
 import { PublicApp } from "./components/Public";
 import { SearchPage } from "./components/SearchPage";
-import { useAppData, type AppData } from "./lib/data";
+import { isPublicOnly, useAppData, type AppData } from "./lib/data";
 import { useRoute, type Route } from "./lib/router";
 import { useTitle } from "./lib/title";
 
 export default function App() {
   const route = useRoute();
-  // 대국민용(#/public…)은 데이터를 받기 전에 갈라야 담당자용 묶음(bundle.json)을 받지 않는다
-  if (route.path[0] === "public") return <PublicApp route={route} />;
+  // 대국민용(#/public… 또는 aisen.kr/minwon 전용 진입)은 데이터를 받기 전에 갈라야 담당자용 묶음(bundle.json)을 받지 않는다
+  if (isPublicOnly() || route.path[0] === "public") return <PublicApp route={route} />;
   return <StaffApp route={route} />;
 }
 
