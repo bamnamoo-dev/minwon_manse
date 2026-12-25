@@ -2,12 +2,14 @@ import { useId, useMemo, useState, type ReactNode } from "react";
 import { ChoiceButtons, DatePicker, Disclosure, inputCls, Stepper } from "./inputs";
 import { formUrl, pageRange, printedPage, type AppData, type PublicData } from "../lib/data";
 import {
+  atHome,
   estimateGraduation,
   guideMessage,
   judgeIdentity,
   judgeRule,
   manAge,
   mergeForPublic,
+  publicOrder,
   datesFromSel,
   defaultBirthYear,
   emptyDateSel,
@@ -26,7 +28,7 @@ import {
 } from "../lib/judge";
 import { CheckIcon, CloseIcon, CopyIcon, DownloadIcon } from "./Icons";
 import { PageViewer } from "./PageViewer";
-import type { SourceRef } from "../lib/types";
+import type { Gov24, Gov24Link, SourceRef } from "../lib/types";
 import { DashList, NavyHero, Seg, Step } from "./ui";
 
 /* 입력값(연도·나이)은 이 컴포넌트 상태에만 있고 주소·저장소·서버로 보내지 않는다. */
@@ -259,6 +261,8 @@ export function IssuanceJudge({
         <p className="border-l-2 border-accent pl-3.5 text-[14.5px] text-ink-2">
           {needs.needsDate ? "위에서 시기를 고르면 발급받을 수 있는 곳이 나옵니다." : "위에서 해당하는 경우를 고르면 결과가 나옵니다."}
         </p>
+      ) : "gov24" in data.bundle ? (
+        <PublicResults results={results} gov24={data.bundle.gov24} ruleId={ruleId} />
       ) : (
         <ResultList results={results} hasInput={hasInput} />
       )}
@@ -285,7 +289,48 @@ export function IssuanceJudge({
   );
 }
 
-function ResultList({ results, hasInput }: { results: CellResult[]; hasInput: boolean }) {
+/** 바로가기 글자 — 여럿이면 이름만 짧게. ↗ 는 앞말과 붙여(줄바꿈 없는 공백) 혼자 다음 줄로 떨어지지 않게 */
+const gov24LinkText = (l: Gov24Link, all: Gov24Link[]) => `${all.length > 1 ? "" : "정부24에서 "}${l.label} 신청\u00a0↗`;
+
+/** 대국민용 결과 — 집에서 되는 가장 간편한 방법을 맨 위 상자로, 나머지는 간편한 순서로 */
+function PublicResults({ results, gov24, ruleId }: { results: CellResult[]; gov24: Gov24; ruleId: string }) {
+  const best = atHome(results, gov24, ruleId);
+  const rest = publicOrder(results).filter((r) => r !== best?.result);
+  return (
+    <div className="space-y-4">
+      {best && (
+        <section className="rounded-xl bg-accent-soft p-4 ring-1 ring-accent" aria-label="가장 간편한 방법">
+          <p className="text-[13px] font-bold text-accent-ink">가장 간편한 방법</p>
+          <p className="mt-1 break-keep text-[18px] font-bold leading-snug text-ink">{best.how}</p>
+          <p className="mt-0.5 text-[13px] text-ink-2">
+            {best.result.channel.label} · {best.result.reason}
+          </p>
+          <div className="mt-3 space-y-2">
+            {best.links.map((l) => (
+              <a
+                key={l.url}
+                href={l.url}
+                target="_blank"
+                rel="noreferrer"
+                className="flex min-h-12 items-center justify-center rounded-lg bg-accent px-3 py-2 text-center text-[15.5px] font-semibold break-keep text-white hover:opacity-90"
+              >
+                {gov24LinkText(l, best.links)}
+              </a>
+            ))}
+          </div>
+          <p className="mt-2.5 break-keep text-[13px] leading-relaxed text-ink-2">{gov24.note}</p>
+        </section>
+      )}
+      <div>
+        {best && <p className="mb-1.5 text-[14px] font-semibold text-ink">다른 방법</p>}
+        <ResultList results={rest} hasInput={false} gov24Links={gov24.links[ruleId]} />
+      </div>
+    </div>
+  );
+}
+
+/** gov24Links: 정부24 줄의 바로가기를 첫 화면 대신 그 증명서 화면으로 (대국민용) */
+function ResultList({ results, hasInput, gov24Links }: { results: CellResult[]; hasInput: boolean; gov24Links?: Gov24Link[] }) {
   const order: Verdict[] = ["ok", "check", "need", "no"];
   const sorted = hasInput ? [...results].sort((a, b) => order.indexOf(a.verdict) - order.indexOf(b.verdict)) : results;
   return (
@@ -299,11 +344,13 @@ function ResultList({ results, hasInput }: { results: CellResult[]; hasInput: bo
             <span className="min-w-0 flex-1">
               <span className={`text-[15px] font-semibold ${dim ? "text-muted" : "text-ink"}`}>{r.channel.label}</span>
               <span className={`mt-0.5 block text-[13px] leading-relaxed ${dim ? "text-muted" : "text-ink-2"}`}>{r.reason}</span>
-              {r.verdict === "ok" && r.channel.url && (
-                <a href={r.channel.url} target="_blank" rel="noreferrer" className="link-strong mt-1 text-[13px]">
-                  {new URL(r.channel.url).host} 열기 ↗
-                </a>
-              )}
+              {r.verdict === "ok" &&
+                r.channel.url &&
+                (gov24Links ?? [{ label: `${new URL(r.channel.url).host} 열기`, url: r.channel.url }]).map((l) => (
+                  <a key={l.url} href={l.url} target="_blank" rel="noreferrer" className="link-strong mt-1 mr-4 text-[13px]">
+                    {gov24Links ? gov24LinkText(l, gov24Links) : `${l.label} ↗`}
+                  </a>
+                ))}
             </span>
             <span className={`shrink-0 text-[13px] font-semibold ${v.cls}`}>{v.label}</span>
           </li>

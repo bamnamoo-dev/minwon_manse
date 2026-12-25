@@ -210,6 +210,19 @@ export interface QuickButton {
   category?: string;
 }
 
+/** 정부24 바로가기 (data/gov24_links.json) — 되는지 여부는 연도표로 판정하고, 여기에는 주소만 */
+export interface Gov24Link {
+  label: string;
+  url: string;
+}
+export interface Gov24 {
+  /** 집에서 되는 방법(채널 ID → 화면 문구). 적힌 순서대로 먼저 권한다 */
+  channels: Record<string, string>;
+  note: string;
+  /** 규칙 ID → 정부24 서비스 (대상에 따라 여럿일 수 있음) */
+  links: Record<string, Gov24Link[]>;
+}
+
 export interface PublicBundle {
   version: string;
   edition: string;
@@ -224,4 +237,5 @@ export interface PublicBundle {
   /** 고정 주소 별칭 → 민원 ID (data/public_links.json, QR 용) */
   links: Record<string, string>;
   quick: QuickButton[];
+  gov24: Gov24;
 }

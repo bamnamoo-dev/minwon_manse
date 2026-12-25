@@ -103,6 +103,7 @@
 - 담당자 상세 「안내 주소 복사」: 별칭 있는 민원만(지금 열린 사이트 주소 기준, 도메인을 코드에 쓰지 않음). 별칭 없는 `#/public/m/ID` 는 보내지 않는다
 - 담당자 검수 메모("담당자 확인·검수·실무 … 날짜")는 대국민 묶음에서 뺀다(build_data `STAFF_MEMO`, data 는 그대로). 메모를 새로 적을 때도 이 형식을 지키면 민원인 화면에 안 나간다
 - 판별기 근거 쪽: `issuance_years.json`·`identity.json` 의 `_meta.sourceRef {title, pdfPages}` (판이 바뀌면 여기만)
+- 민원인 화면 「가장 간편한 방법」·정부24 바로가기는 `data/gov24_links.json`(규칙 ID → 정부24 상세 주소). 되는지 여부는 편람 연도표로만 판정하고, 주소는 정부24 화면을 직접 열어 확인한 것만 넣는다
 - 상황별 버튼은 `data/public_quick.json` `buttons[]`: `label` + `links`(별칭) 또는 `category`(분류) 중 하나 (코드에 민원 이름 금지)
 - 화면: `src/components/Public.tsx`(PublicApp·첫 화면·검색) · `PublicDetail.tsx`. `App.tsx` 가 `#/public` 이면 데이터를 받기 전에 갈라서 bundle.json 을 받지 않는다(`usePublicData`)
 - 대국민 판별기는 출생연도 추정 없음(`IssuanceJudge forPublic`). 경로 이름은 `issuance_years.json` `channels[].publicLabel`(같은 이름끼리 `mergeForPublic` 으로 한 줄)

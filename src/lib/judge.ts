@@ -3,7 +3,7 @@
  * 규칙 데이터만 해석하고, 연도·서류 같은 민원 내용은 코드에 넣지 않는다.
  * 입력값(연도·나이)은 화면 안에서만 쓰이고 저장·전송하지 않는다.
  */
-import type { Channel, IdentityRules, Rule, RuleCell } from "./types";
+import type { Channel, Gov24, Gov24Link, IdentityRules, Rule, RuleCell } from "./types";
 
 /* ---------------- 연월 ---------------- */
 
@@ -191,6 +191,24 @@ export function mergeForPublic(results: CellResult[]): CellResult[] {
     const reason = tail ? `${reasons.map((x) => x.split(" — ")[0]).join(", ")} — ${tail}` : reasons.join(" / ");
     return { channel: { ...rs[0].channel, label }, verdict, reason };
   });
+}
+
+/** 대국민 화면 목록 순서: 되는 방법 먼저, 그 안에서는 간편한 순서 */
+export function publicOrder(results: CellResult[]): CellResult[] {
+  return [...results].sort(
+    (a, b) => BEST.indexOf(a.verdict) - BEST.indexOf(b.verdict) || EASY_ORDER.indexOf(a.channel.id) - EASY_ORDER.indexOf(b.channel.id),
+  );
+}
+
+/** 집에서 되는 가장 간편한 방법 — 편람 판정이 '가능'이고 확인된 정부24 바로가기가 있을 때만 권한다 */
+export function atHome(results: CellResult[], gov24: Gov24, ruleId: string): { result: CellResult; how: string; links: Gov24Link[] } | undefined {
+  const links = gov24.links[ruleId];
+  if (!links?.length) return undefined;
+  for (const [id, how] of Object.entries(gov24.channels)) {
+    const result = results.find((r) => r.channel.id === id && r.verdict === "ok");
+    if (result) return { result, how, links };
+  }
+  return undefined;
 }
 
 /* ---------------- 입력 도우미 (클릭 한 번 판정용) ----------------

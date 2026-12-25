@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { assetBase, isPublicOnly, publicHomeHref, publicMinwonHref, publicPath } from "./data";
-import { ruleNeeds } from "./judge";
+import { atHome, judgeRule, mergeForPublic, publicOrder, ruleNeeds } from "./judge";
 import type { Bundle, PublicBundle } from "./types";
 
 /* 대국민용 묶음(bundle_public.json) — npm run build-data 로 만든 실제 데이터로 검사 */
@@ -139,5 +139,51 @@ describe("대국민 전용 진입(aisen.kr/minwon) 경로 계산", () => {
     expect(publicPath()).toBe("/");
     expect(publicMinwonHref(aliasOf, "M02")).toBe("#/cert-graduation");
     expect(publicMinwonHref(aliasOf, "M21")).toBe("#/m/M21");
+  });
+});
+
+describe("민원인 화면: 가장 간편한 방법과 정부24 바로가기", () => {
+  const judge = (ruleId: string, year?: number, month?: number, statuses: string[] = []) =>
+    publicOrder(mergeForPublic(judgeRule(pub.rules.rules[ruleId], pub.rules.channels, { dates: year ? [{ year, month }] : [], statuses })));
+  const best = (ruleId: string, ...a: [number?, number?, string[]?]) => atHome(judge(ruleId, ...a), pub.gov24, ruleId);
+
+  it("온라인으로 되면 정부24 온라인을 권하고, 그 증명서 화면으로 바로 간다", () => {
+    const b = best("graduation_ko", 2002, 3);
+    expect(b?.result.channel.id).toBe("gov24Online");
+    expect(b?.links).toHaveLength(1);
+    expect(b?.links[0].url).toContain("srvcId=13410000020&typeSn=01");
+  });
+
+  it("온라인은 안 되고 정부24 우편이 되면 우편을 권한다 (1995년 졸업 생활기록부)", () => {
+    expect(best("record_ko", 1995, 2)?.result.channel.id).toBe("gov24Mail");
+  });
+
+  it("집에서 되는 방법이 없으면 권하지 않는다 (1970년 졸업)", () => {
+    expect(best("graduation_ko", 1970, 2)).toBeUndefined();
+  });
+
+  it("학교별로 다른 경우(확인 필요)나 확인된 바로가기가 없는 증명서는 권하지 않는다", () => {
+    expect(best("extra_mgmt_ko", 2010, 2)).toBeUndefined();
+    expect(best("ged_reissue")).toBeUndefined();
+  });
+
+  it("재학생처럼 신분으로 판정하는 증명서도 권한다", () => {
+    expect(best("enrollment_ko", undefined, undefined, ["재학생"])?.result.channel.id).toBe("gov24Online");
+  });
+
+  it("목록은 되는 방법 먼저, 그 안에서는 간편한 순서 — 빠지거나 판정이 바뀌는 방법은 없다", () => {
+    const merged = mergeForPublic(judgeRule(pub.rules.rules.graduation_ko, pub.rules.channels, { dates: [{ year: 1995, month: 2 }], statuses: [] }));
+    const sorted = publicOrder(merged);
+    expect(sorted.slice(0, 3).map((r) => r.channel.id)).toEqual(["gov24Online", "kiosk", "neis"]);
+    expect(new Set(sorted)).toEqual(new Set(merged));
+    const old = judge("graduation_ko", 1970, 2).map((r) => r.verdict);
+    expect(old.lastIndexOf("ok")).toBeLessThan(old.indexOf("no"));
+  });
+
+  it("바로가기는 있는 규칙만 가리키고 정부24 상세 주소다", () => {
+    for (const [ruleId, links] of Object.entries(pub.gov24.links)) {
+      expect(pub.rules.rules, ruleId).toHaveProperty(ruleId);
+      for (const l of links) expect(l.url, l.label).toMatch(/^https:\/\/plus\.gov\.kr\/search\/searchdtl\?srvcId=\w+&typeSn=\d\d$/);
+    }
   });
 });

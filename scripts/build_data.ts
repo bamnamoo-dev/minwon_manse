@@ -175,6 +175,8 @@ const publicIdentity = {
   // 근거가 담당자 실무 기준이면 근거 줄을 빼고 안내 내용만 남긴다
   cases: (identity.cases as { source?: string }[]).map(({ source, ...c }) => (source && STAFF_MEMO.test(source) ? c : { ...c, source })),
 };
+const { _meta: _gov24Meta, ...gov24 } = read("data/gov24_links.json");
+void _gov24Meta;
 const publicIds = new Set(publicMinwon.map((m) => m.id));
 const publicBundle = {
   version: bundle.version,
@@ -189,6 +191,7 @@ const publicBundle = {
   // 검수 전이라 빠진 민원을 가리키는 별칭은 묶음에 넣지 않는다 (validate 가 오류로 잡지만 한 번 더 거름)
   links: Object.fromEntries(Object.entries(publicLinks).filter(([, id]) => publicIds.has(id))),
   quick: read("data/public_quick.json").buttons,
+  gov24, // 정부24 바로가기 (민원인 화면 「가장 간편한 방법」)
 };
 const outPublic = join(ROOT, "public/data/bundle_public.json");
 writeFileSync(outPublic, JSON.stringify(publicBundle));

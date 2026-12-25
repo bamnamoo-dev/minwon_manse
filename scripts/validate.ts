@@ -220,6 +220,17 @@ else {
     byMinwon.set(mid, alias);
   }
 
+  /* 정부24 바로가기 (data/gov24_links.json) — 규칙·채널 ID와 주소 형식 검사 */
+  const gov24 = read("data/gov24_links.json") as { channels: Record<string, string>; note?: string; links: Record<string, { label?: string; url?: string }[]> };
+  const issuance = read("data/rules/issuance_years.json") as { channels: { id: string }[]; rules: Record<string, unknown> };
+  if (!gov24.note) errors.push("gov24_links.json: note 필요");
+  for (const id of Object.keys(gov24.channels)) if (!issuance.channels.some((c) => c.id === id)) errors.push(`gov24_links.json: 없는 채널 '${id}'`);
+  for (const [ruleId, list] of Object.entries(gov24.links)) {
+    if (!(ruleId in issuance.rules)) errors.push(`gov24_links.json: 없는 규칙 '${ruleId}'`);
+    for (const l of list)
+      if (!l.label || !/^https:\/\/plus\.gov\.kr\/search\/searchdtl\?srvcId=\w+&typeSn=\d\d$/.test(l.url ?? "")) errors.push(`gov24_links.json ${ruleId}: 이름·정부24 상세 주소 확인 (${l.url})`);
+  }
+
   const quick = (read("data/public_quick.json") as { buttons: { label?: string; links?: string[]; category?: string }[] }).buttons;
   const categories = new Set(files.map((f) => (read(`data/minwon/${f}`) as { category: string }).category));
   quick.forEach((b, i) => {

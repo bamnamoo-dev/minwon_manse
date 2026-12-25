@@ -1,0 +1,174 @@
+{
+  "_meta": {
+    "about": "민원인 화면 「가장 간편한 방법」과 정부24 바로가기. 규칙 ID(data/rules/issuance_years.json) → 정부24 서비스 상세 주소 (사람이 관리)",
+    "rules": [
+      "편람 내용이 아니라 연결 주소만 둔다. 되는지 안 되는지는 언제나 편람 연도표(issuance_years.json)로 판정한다",
+      "정부24에서 그 서비스 화면을 직접 열어 이름을 확인한 주소만 넣는다. 정부24가 개편되면 다시 확인한다",
+      "일부러 뺀 것 — ged_reissue(합격증서 재교부): 정부24 안내의 신청 방법이 '방문'뿐이라 편람(온라인 가능)과 다름 / extra_mgmt_ko(정원외관리): 편람이 '학교별 상이'라 권하지 않음"
+    ],
+    "checkedAt": "2026-12-26"
+  },
+  "channels": {
+    "gov24Online": "집에서 인터넷으로 신청",
+    "gov24Mail": "집에서 인터넷으로 신청하고 우편으로 받기"
+  },
+  "note": "정부24 온라인 신청은 본인만 할 수 있습니다. 대신 신청하는 분은 아래의 방문 방법을 이용하세요.",
+  "links": {
+    "graduation_ko": [
+      {
+        "label": "졸업증명서",
+        "url": "https://plus.gov.kr/search/searchdtl?srvcId=13410000020&typeSn=01"
+      }
+    ],
+    "graduation_en": [
+      {
+        "label": "졸업증명서(영문)",
+        "url": "https://plus.gov.kr/search/searchdtl?srvcId=13410000020&typeSn=02"
+      }
+    ],
+    "expected_graduation_ko": [
+      {
+        "label": "졸업예정증명서",
+        "url": "https://plus.gov.kr/search/searchdtl?srvcId=13410000020&typeSn=03"
+      }
+    ],
+    "enrollment_ko": [
+      {
+        "label": "재학증명서",
+        "url": "https://plus.gov.kr/search/searchdtl?srvcId=13410000017&typeSn=01"
+      }
+    ],
+    "enrollment_en": [
+      {
+        "label": "재학증명서(영문)",
+        "url": "https://plus.gov.kr/search/searchdtl?srvcId=13410000017&typeSn=02"
+      }
+    ],
+    "transcript_ko": [
+      {
+        "label": "성적증명서",
+        "url": "https://plus.gov.kr/search/searchdtl?srvcId=13410000016&typeSn=02"
+      }
+    ],
+    "transcript_en": [
+      {
+        "label": "성적증명서(영문)",
+        "url": "https://plus.gov.kr/search/searchdtl?srvcId=13410000016&typeSn=03"
+      }
+    ],
+    "record_ko": [
+      {
+        "label": "학교생활기록부",
+        "url": "https://plus.gov.kr/search/searchdtl?srvcId=13410000019&typeSn=01"
+      }
+    ],
+    "record_admission_ko": [
+      {
+        "label": "학교생활기록부(대입전형용)",
+        "url": "https://plus.gov.kr/search/searchdtl?srvcId=13410000019&typeSn=02"
+      }
+    ],
+    "expulsion_ko": [
+      {
+        "label": "제적증명서",
+        "url": "https://plus.gov.kr/search/searchdtl?srvcId=13404000029&typeSn=02"
+      }
+    ],
+    "tuition_paid_ko": [
+      {
+        "label": "교육비납입증명서",
+        "url": "https://plus.gov.kr/search/searchdtl?srvcId=13410000018&typeSn=01"
+      }
+    ],
+    "edu_benefit_ko": [
+      {
+        "label": "교육급여 수급자 증명서",
+        "url": "https://plus.gov.kr/search/searchdtl?srvcId=13420000007&typeSn=01"
+      }
+    ],
+    "ged_pass_ko": [
+      {
+        "label": "검정고시 합격증명서",
+        "url": "https://plus.gov.kr/search/searchdtl?srvcId=13404000021&typeSn=02"
+      }
+    ],
+    "ged_pass_en": [
+      {
+        "label": "검정고시 합격증명서(영문)",
+        "url": "https://plus.gov.kr/search/searchdtl?srvcId=13404000021&typeSn=03"
+      }
+    ],
+    "ged_score_ko": [
+      {
+        "label": "검정고시 성적증명서",
+        "url": "https://plus.gov.kr/search/searchdtl?srvcId=13404000019&typeSn=02"
+      }
+    ],
+    "ged_score_en": [
+      {
+        "label": "검정고시 성적증명서(영문)",
+        "url": "https://plus.gov.kr/search/searchdtl?srvcId=13404000019&typeSn=03"
+      }
+    ],
+    "ged_subject_ko": [
+      {
+        "label": "검정고시 과목합격증명서",
+        "url": "https://plus.gov.kr/search/searchdtl?srvcId=13404000020&typeSn=01"
+      },
+      {
+        "label": "검정고시 과목합격증명서(전체)",
+        "url": "https://plus.gov.kr/search/searchdtl?srvcId=13404000020&typeSn=02"
+      }
+    ],
+    "ged_correction": [
+      {
+        "label": "합격증서 기재사항 변경",
+        "url": "https://plus.gov.kr/search/searchdtl?srvcId=13404000077&typeSn=01"
+      }
+    ],
+    "employment": [
+      {
+        "label": "재직증명서",
+        "url": "https://plus.gov.kr/search/searchdtl?srvcId=PG4CADM0681&typeSn=01"
+      }
+    ],
+    "career": [
+      {
+        "label": "교육공무원 경력증명서",
+        "url": "https://plus.gov.kr/search/searchdtl?srvcId=13420000014&typeSn=01"
+      },
+      {
+        "label": "지방공무원 경력증명서",
+        "url": "https://plus.gov.kr/search/searchdtl?srvcId=00000000008&typeSn=03"
+      },
+      {
+        "label": "지방공무원 퇴직자 경력증명서",
+        "url": "https://plus.gov.kr/search/searchdtl?srvcId=00000000008&typeSn=05"
+      }
+    ],
+    "retirement": [
+      {
+        "label": "퇴직증명원",
+        "url": "https://plus.gov.kr/search/searchdtl?srvcId=PG4CADM0682&typeSn=01"
+      }
+    ],
+    "retirement_expected": [
+      {
+        "label": "퇴직예정증명원",
+        "url": "https://plus.gov.kr/search/searchdtl?srvcId=PG4CADM0683&typeSn=01"
+      }
+    ],
+    "award": [
+      {
+        "label": "수상확인원",
+        "url": "https://plus.gov.kr/search/searchdtl?srvcId=PG4CADM0684&typeSn=01"
+      }
+    ],
+    "training": [
+      {
+        "label": "교원 연수이수확인원",
+        "url": "https://plus.gov.kr/search/searchdtl?srvcId=PG4CADM0685&typeSn=01"
+      }
+    ]
+  }
+}
