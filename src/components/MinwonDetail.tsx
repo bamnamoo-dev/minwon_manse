@@ -4,6 +4,7 @@ import { formUrl, hasIssueStep, pageRange, printedPage } from "../lib/data";
 import { lastSearchHash } from "../lib/router";
 import type { BirthHint } from "../lib/judge";
 import type { Minwon } from "../lib/types";
+import { publicSiteHref } from "../lib/publicEntry";
 import { publicUrl } from "../lib/publicUrl";
 import { ArrowLeftIcon, ArrowRightIcon, CheckIcon, CopyIcon, DownloadIcon, EyeIcon, FileTextIcon, PrinterIcon, PhoneIcon } from "./Icons";
 import { WhereToIssue } from "./Issue";
@@ -217,7 +218,7 @@ function PublicLinkCopy({ data, id }: { data: AppData; id: string }) {
     <>
     {/* 이 민원의 민원인(대국민) 화면 — 새 탭 */}
     <a
-      href={`#/public/${alias}`}
+      href={publicSiteHref(alias)}
       target="_blank"
       rel="noopener"
       title="민원인에게 보이는 화면 (새 탭)"

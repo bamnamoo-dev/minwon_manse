@@ -8,6 +8,7 @@ import { LoadError } from "./components/Problem";
 import { PublicApp } from "./components/Public";
 import { SearchPage } from "./components/SearchPage";
 import { isPublicOnly, useAppData, type AppData } from "./lib/data";
+import { publicSiteHref } from "./lib/publicEntry";
 import { useRoute, type Route } from "./lib/router";
 import { useTitle } from "./lib/title";
 
@@ -51,7 +52,7 @@ function StaffApp({ route }: { route: Route }) {
             </NavLink>
             {/* 민원인(대국민) 화면 — 새 탭으로 (담당자 화면은 그대로 두고 민원인에게 보이는 모습 확인) */}
             {/* 휴대폰 폭에서는 머리글이 넘치지 않게 아이콘만 */}
-            <NavLink href="#/public" active={false} newTab icon={<PhoneIcon size={14} />} label="민원인 화면 (새 탭)">
+            <NavLink href={publicSiteHref()} active={false} newTab icon={<PhoneIcon size={14} />} label="민원인 화면 (새 탭)">
               <span className="hidden sm:inline">민원인 화면</span>
             </NavLink>
           </nav>

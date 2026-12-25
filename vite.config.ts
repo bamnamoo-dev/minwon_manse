@@ -1,14 +1,18 @@
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
+import { publicEntryHtml } from "./src/lib/publicEntry";
 
 /**
- * 대국민 전용 진입 파일(dist/public.html) 생성 — aisen.kr/minwon 프록시용.
- * - Next.js(trailingSlash: false) 아래 `/minwon`(끝 슬래시 없음)에서 상대 경로 `./assets`가 깨지지 않도록
- *   자산 경로를 `/minwon/` 기준으로 치환하고 `window.__PUBLIC_BASE__`를 주입한다.
- * - 기존 dist/index.html(minwon.aisen.kr)은 전혀 바꾸지 않는다.
+ * 민원인 화면 전용 진입 파일 (내용은 src/lib/publicEntry.ts)
+ * - minwon.html · minwon/index.html: 이 사이트의 `/minwon` · `/minwon/` (GitHub Pages 가 확장자 없이 열어 준다)
+ * - public.html: aisen.kr/minwon 프록시용. Next.js(trailingSlash: false) 아래 `/minwon`(끝 슬래시 없음)에서
+ *   상대 경로가 깨지지 않도록 자산 경로를 `/minwon/` 기준으로 둔다
+ * - 담당자용 dist/index.html 은 바꾸지 않는다
  */
-function publicEntryPlugin(mountPath = "/minwon/"): Plugin {
+const PUBLIC_ENTRIES = { "minwon.html": "./", "minwon/index.html": "../", "public.html": "/minwon/" };
+
+function publicEntryPlugin(): Plugin {
   return {
     name: "minwon-public-entry",
     apply: "build",
@@ -16,17 +20,23 @@ function publicEntryPlugin(mountPath = "/minwon/"): Plugin {
     generateBundle(_options, bundle) {
       const indexAsset = bundle["index.html"];
       if (!indexAsset || indexAsset.type !== "asset" || typeof indexAsset.source !== "string") return;
-      const html = indexAsset.source
-        .replace(/(href|src)="(\.?\/)(assets\/|favicon\.svg)/g, `$1="${mountPath}$3`)
-        .replace(/<title>[^<]*<\/title>/, "<title>민원 서류 안내</title>")
-        .replace("<head>", `<head>\n    <script>window.__PUBLIC_BASE__=${JSON.stringify(mountPath)};</script>`);
-      this.emitFile({ type: "asset", fileName: "public.html", source: html });
+      for (const [fileName, base] of Object.entries(PUBLIC_ENTRIES))
+        this.emitFile({ type: "asset", fileName, source: publicEntryHtml(indexAsset.source, base) });
     },
   };
 }
 
+/** 개발 서버에서도 /minwon 을 민원인 화면으로 */
+function publicEntryDevPlugin(): Plugin {
+  return {
+    name: "minwon-public-entry-dev",
+    apply: "serve",
+    transformIndexHtml: (html, ctx) => (/^\/minwon\/?(\?|$)/.test(ctx.originalUrl ?? "") ? publicEntryHtml(html, "/") : html),
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), tailwindcss(), publicEntryPlugin("/minwon/")],
+  plugins: [react(), tailwindcss(), publicEntryPlugin(), publicEntryDevPlugin()],
   // 상대 경로 빌드: GitHub Pages(…/minwon_manse/)·nginx·하위 폴더 어디에 올려도 동작 (해시 라우팅이라 서버 설정 불필요)
   base: "./",
   // 개발 서버가 우리 화면만 읽고 감시하게 — 정하지 않으면 폴더 안의 모든 html 을 훑는데,
