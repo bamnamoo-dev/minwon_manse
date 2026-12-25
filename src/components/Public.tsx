@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { categoryTint } from "../lib/colors";
 import { publicHomeHref, publicMinwonHref, publicPath, usePublicData, type PublicData } from "../lib/data";
+import { helpTopics } from "../lib/help";
 import { href, replaceHash, type Route } from "../lib/router";
 import { useTitle } from "../lib/title";
-import type { PublicMinwon } from "../lib/types";
+import type { HelpTopic, PublicMinwon } from "../lib/types";
 import { ArrowRightIcon, CloseIcon, SearchIcon, ShieldIcon } from "./Icons";
 import { LoadError } from "./Problem";
 import { PublicDetail } from "./PublicDetail";
@@ -29,7 +30,7 @@ export function PublicApp({ route }: { route: Route }) {
   const name = id ? data?.minwonById.get(id)?.title.replace(/ 신청$/, "") : undefined;
   useTitle(name ? `${name} — 민원 서류 안내` : "민원 서류 안내");
   return (
-    <div className="flex min-h-screen flex-col bg-paper">
+    <div className="easy-read flex min-h-screen flex-col bg-paper">
       <header className="no-print sticky top-0 z-20 bg-navy text-white">
         <div className="mx-auto flex h-13 max-w-2xl items-center gap-2 px-4">
           <a href={publicHomeHref()} className="flex items-center gap-2 text-white hover:opacity-90">
@@ -189,26 +190,93 @@ function PublicHome({ data, q, open }: { data: PublicData; q: string; open: numb
 }
 
 function PublicResults({ data, hits, q }: { data: PublicData; hits: PublicMinwon[]; q: string }) {
+  const topics = helpTopics(q, data.bundle.help);
   if (!hits.length) {
     return (
-      <div className="panel px-5 py-8 text-center">
-        <p className="text-base font-semibold text-ink">"{q}"에 맞는 민원을 찾지 못했습니다.</p>
-        <p className="mt-2 break-keep text-sm leading-relaxed text-muted">
-          다른 말로 찾아보세요 (예: 생활기록부 → 생기부, 졸업장).
-          <br />
-          그래도 없으면 해당 기관(학교·교육청)에 문의해 주세요.
-        </p>
+      <div className="space-y-4">
+        <div className="panel px-5 py-6 text-center">
+          <p className="break-keep text-[17px] font-semibold text-ink">"{q}"에 맞는 민원을 찾지 못했습니다.</p>
+          {!topics.length && <p className="mt-2 break-keep text-[15px] leading-relaxed text-ink-2">다른 말로 찾아보거나, 아래로 문의해 주세요.</p>}
+        </div>
+        <TopicLinks topics={topics} />
+        <HelpBox data={data} />
       </div>
     );
   }
   return (
     <div>
+      {topics.length > 0 && (
+        <div className="mb-4">
+          <TopicLinks topics={topics} />
+        </div>
+      )}
       <p className="mb-2 text-[13px] text-muted">
         검색 결과 <b className="font-semibold tabular-nums text-ink">{hits.length}</b>건
       </p>
       <MinwonList data={data} items={hits} className="panel px-4" />
-      <p className="mt-4 text-center text-[13px] text-muted">찾는 민원이 없으면 해당 기관(학교·교육청)에 문의해 주세요.</p>
+      <div className="mt-5">
+        <HelpBox data={data} />
+      </div>
     </div>
+  );
+}
+
+/** 편람 민원에는 없지만 자주 찾는 일(전학 등) — 교육청 누리집 안내로 연결 (data/public_help.json) */
+function TopicLinks({ topics }: { topics: HelpTopic[] }) {
+  return topics.map((t) => (
+    <section key={t.title} className="panel p-4">
+      <h2 className="text-[16px] font-bold text-ink">{t.title}</h2>
+      <p className="mt-0.5 text-[14px] text-ink-2">서울특별시교육청 누리집에서 안내합니다.</p>
+      <ul className="mt-2 divide-y divide-line">
+        {t.links.map((l) => (
+          <li key={l.url}>
+            <OutLink url={l.url} label={l.label} />
+          </li>
+        ))}
+      </ul>
+    </section>
+  ));
+}
+
+/** 찾는 민원이 없을 때의 문의처 — 전화 버튼과 교육지원청 목록 */
+function HelpBox({ data }: { data: PublicData }) {
+  const { callCenter: c, offices } = data.bundle.help;
+  return (
+    <section className="panel p-4" aria-label="문의처">
+      <h2 className="text-[16px] font-bold text-ink">찾는 민원이 없나요?</h2>
+      <a
+        href={`tel:${c.phone}`}
+        className="mt-3 flex min-h-12 items-center justify-center rounded-lg bg-accent px-3 py-2 text-center text-[16px] font-semibold break-keep text-white hover:opacity-90"
+      >
+        {c.name} {c.phone} 전화하기
+      </a>
+      <p className="mt-2 text-center text-[14px] text-ink-2">{c.hours}</p>
+      <details className="group mt-3 border-t border-line pt-1">
+        <summary className="flex min-h-12 cursor-pointer list-none items-center text-[15px] font-semibold text-ink [&::-webkit-details-marker]:hidden">
+          우리 동네 교육지원청 찾기
+          <span className="ml-auto text-accent transition-transform group-open:rotate-90">›</span>
+        </summary>
+        <ul className="divide-y divide-line">
+          {offices.map((o) => (
+            <li key={o.url}>
+              <OutLink url={o.url} label={o.label} note={o.area} />
+            </li>
+          ))}
+        </ul>
+      </details>
+    </section>
+  );
+}
+
+function OutLink({ url, label, note }: { url: string; label: string; note?: string }) {
+  return (
+    <a href={url} target="_blank" rel="noreferrer" className="flex min-h-12 items-center gap-3 py-2 text-ink hover:text-accent-ink">
+      <span className="min-w-0 flex-1 break-keep">
+        <span className="block text-[15.5px] font-semibold">{label}</span>
+        {note && <span className="block text-[14px] text-ink-2">{note}</span>}
+      </span>
+      <span className="shrink-0 text-accent">↗</span>
+    </a>
   );
 }
 

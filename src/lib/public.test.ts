@@ -1,7 +1,11 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
-import { assetBase, isPublicOnly, publicHomeHref, publicMinwonHref, publicPath } from "./data";
+import { assetBase, isPublicOnly, publicHomeHref, publicMinwonHref, publicPath, type PublicData } from "./data";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { IssuanceJudge } from "../components/Judge";
+import { helpTopics } from "./help";
 import { atHome, judgeRule, mergeForPublic, publicOrder, ruleNeeds } from "./judge";
 import type { Bundle, PublicBundle } from "./types";
 
@@ -185,5 +189,32 @@ describe("민원인 화면: 가장 간편한 방법과 정부24 바로가기", (
       expect(pub.rules.rules, ruleId).toHaveProperty(ruleId);
       for (const l of links) expect(l.url, l.label).toMatch(/^https:\/\/plus\.gov\.kr\/search\/searchdtl\?srvcId=\w+&typeSn=\d\d$/);
     }
+  });
+});
+
+describe("민원인 화면: 찾는 민원이 없을 때의 문의처", () => {
+  it("전학을 찾으면 교육청 전학 안내가 나온다 (띄어쓰기 무시)", () => {
+    for (const q of ["전학", "중학교 전 학", "편입학 절차"]) expect(helpTopics(q, pub.help).map((t) => t.title), q).toEqual(["전학·편입학 안내"]);
+  });
+
+  it("상관없는 말이나 빈 검색어에는 나오지 않는다", () => {
+    for (const q of ["졸업증명서", "무료 와이파이", ""]) expect(helpTopics(q, pub.help), q).toEqual([]);
+  });
+
+  it("전화번호가 있고, 교육지원청 11곳과 안내 주소는 모두 교육청 누리집이다", () => {
+    expect(pub.help.callCenter.phone).toMatch(/^[\d-]+$/);
+    expect(pub.help.offices).toHaveLength(11);
+    for (const l of [...pub.help.offices, ...pub.help.topics.flatMap((t) => t.links)]) expect(l.url, l.label).toMatch(/^https:\/\/\w+\.sen\.go\.kr(\/|$)/);
+  });
+});
+
+describe("신분 고르기 (재학생·재직자 등)", () => {
+  const html = (forPublic: boolean) =>
+    renderToStaticMarkup(createElement(IssuanceJudge, { data: { bundle: pub } as PublicData, ruleId: "enrollment_ko", forPublic }));
+
+  it("민원인 화면은 큰 버튼, 담당자 화면은 체크박스 그대로", () => {
+    expect(html(true)).not.toContain('type="checkbox"');
+    expect(html(true)).toMatch(/<button[^>]*aria-pressed="false"[^>]*>재학생/);
+    expect(html(false)).toContain('type="checkbox"');
   });
 });

@@ -220,6 +220,17 @@ else {
     byMinwon.set(mid, alias);
   }
 
+  /* 문의처 (data/public_help.json) — 전화번호와 교육청 누리집 주소만 */
+  const help = read("data/public_help.json") as {
+    callCenter: { phone?: string };
+    topics: { title: string; words: string[]; links: { label?: string; url?: string }[] }[];
+    offices: { label?: string; url?: string }[];
+  };
+  if (!/^[\d-]+$/.test(help.callCenter.phone ?? "")) errors.push("public_help.json: callCenter.phone 은 숫자와 - 만");
+  for (const t of help.topics) if (!t.words.length || t.words.some((w) => w.trim().length < 2)) errors.push(`public_help.json '${t.title}': words 는 두 글자 이상`);
+  for (const l of [...help.offices, ...help.topics.flatMap((t) => t.links)])
+    if (!l.label || !/^https:\/\/\w+\.sen\.go\.kr(\/|$)/.test(l.url ?? "")) errors.push(`public_help.json: 이름·교육청 누리집 주소 확인 (${l.label} ${l.url})`);
+
   /* 정부24 바로가기 (data/gov24_links.json) — 규칙·채널 ID와 주소 형식 검사 */
   const gov24 = read("data/gov24_links.json") as { channels: Record<string, string>; note?: string; links: Record<string, { label?: string; url?: string }[]> };
   const issuance = read("data/rules/issuance_years.json") as { channels: { id: string }[]; rules: Record<string, unknown> };

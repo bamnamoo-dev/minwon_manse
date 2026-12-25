@@ -216,6 +216,18 @@ html {
   }
 }
 
+/* 민원인 화면(components/Public.tsx) — 어르신도 읽기 쉽게: 작은 글씨는 14px 이상, 흐린 글씨는 더 진하게.
+   판별기 부품은 담당자 화면과 함께 쓰므로 부품을 고치지 않고 여기서만 키운다 */
+.easy-read {
+  --muted: #5a6170;
+}
+.easy-read :is(.text-xs, [class*="text-[11"], [class*="text-[12"], [class*="text-[13"]) {
+  font-size: 14px;
+}
+.easy-read [class*="text-[14px]"] {
+  font-size: 15px;
+}
+
 /* 흰 패널 */
 .panel {
   background: var(--surface);

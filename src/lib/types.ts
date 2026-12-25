@@ -210,6 +210,18 @@ export interface QuickButton {
   category?: string;
 }
 
+/** 찾는 민원이 없을 때의 문의처 (data/public_help.json) */
+export interface HelpTopic {
+  title: string;
+  words: string[];
+  links: { label: string; url: string }[];
+}
+export interface PublicHelp {
+  callCenter: { name: string; phone: string; hours: string };
+  topics: HelpTopic[];
+  offices: { label: string; area: string; url: string }[];
+}
+
 /** 정부24 바로가기 (data/gov24_links.json) — 되는지 여부는 연도표로 판정하고, 여기에는 주소만 */
 export interface Gov24Link {
   label: string;
@@ -238,4 +250,5 @@ export interface PublicBundle {
   links: Record<string, string>;
   quick: QuickButton[];
   gov24: Gov24;
+  help: PublicHelp;
 }

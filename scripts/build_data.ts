@@ -177,6 +177,8 @@ const publicIdentity = {
 };
 const { _meta: _gov24Meta, ...gov24 } = read("data/gov24_links.json");
 void _gov24Meta;
+const { _meta: _helpMeta, ...help } = read("data/public_help.json");
+void _helpMeta;
 const publicIds = new Set(publicMinwon.map((m) => m.id));
 const publicBundle = {
   version: bundle.version,
@@ -191,6 +193,7 @@ const publicBundle = {
   // 검수 전이라 빠진 민원을 가리키는 별칭은 묶음에 넣지 않는다 (validate 가 오류로 잡지만 한 번 더 거름)
   links: Object.fromEntries(Object.entries(publicLinks).filter(([, id]) => publicIds.has(id))),
   quick: read("data/public_quick.json").buttons,
+  help, // 찾는 민원이 없을 때의 문의처
   gov24, // 정부24 바로가기 (민원인 화면 「가장 간편한 방법」)
 };
 const outPublic = join(ROOT, "public/data/bundle_public.json");

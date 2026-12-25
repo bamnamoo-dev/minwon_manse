@@ -236,7 +236,31 @@ export function IssuanceJudge({
         </div>
       )}
 
-      {needs.statuses.length > 0 && (
+      {needs.statuses.length > 0 && forPublic && (
+        // 휴대폰(대국민): 작은 체크박스 대신 시기 버튼과 같은 큰 버튼 (다시 누르면 해제)
+        <div role="group" aria-label="해당 신분">
+          <p className="mb-2 text-[14px] text-ink-2">{needs.needsDate ? "또는 지금 해당하면 눌러 주세요" : "해당하면 눌러 주세요"}</p>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {needs.statuses.map((s) => {
+              const on = statuses.includes(s);
+              return (
+                <button
+                  key={s}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => setStatuses((cur) => (on ? cur.filter((x) => x !== s) : [...cur, s]))}
+                  className={`min-h-12 cursor-pointer rounded-lg px-3 text-left text-[15.5px] font-medium break-keep ring-1 transition ${
+                    on ? "bg-accent text-white ring-accent" : "bg-surface text-ink ring-line-strong hover:ring-accent"
+                  }`}
+                >
+                  {s}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+      {needs.statuses.length > 0 && !forPublic && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[15px]">
           <span className="text-sm text-muted">해당 신분</span>
           {needs.statuses.map((s) => (
