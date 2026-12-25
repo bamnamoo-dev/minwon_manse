@@ -9,6 +9,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { estimateGraduation, guideMessage, judgeIdentity, judgeRule, ruleNeeds, type CellResult, type Ym } from "../../src/lib/judge";
+import { publicUrl } from "../../src/lib/publicUrl";
 import type { Minwon, Rule } from "../../src/lib/types";
 import { formUrl, guideUrl, minwonUrl, pagesText, printed, SITE, type McpData } from "./data";
 
@@ -122,7 +123,7 @@ function minwonDetail(d: McpData, m: Minwon): string {
   out.push(`분류: ${m.category} · 근거: ${pagesText(d, m.sourcePages)}${m.reviewed ? " · 담당자 검수 완료" : " · ⚠ 담당자 검수 전 데이터"}`);
   out.push(`웹에서 보기: ${minwonUrl(m.id)}`);
   const alias = d.aliasOf.get(m.id);
-  if (alias) out.push(`민원인 안내용 주소(휴대폰): ${SITE}/#/public/${alias}`);
+  if (alias) out.push(`민원인 안내용 주소(휴대폰): ${publicUrl(alias, d.bundle.publicBaseUrl, `${SITE}/`)}`);
   out.push("");
   out.push(`**사무내용** ${oneLine(m.summary)}`);
   out.push(`**처리기간** ${oneLine(m.period) || "편람에 적힌 값 없음 — 실무 기준 확인 필요"}`);

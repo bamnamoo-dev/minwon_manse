@@ -7,8 +7,10 @@ import { execFileSync } from "node:child_process";
 import { existsSync, renameSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-const DEFAULT_DIR = "E:\\내 드라이브\\antigravity\\minwon_manse";
-const dir = process.argv[2] || DEFAULT_DIR;
+// 구글 드라이브 문자는 PC 마다, 다시 연결할 때마다 달라질 수 있어(E:·G: …) 있는 것을 찾는다
+const DRIVE_DIR = "내 드라이브\\antigravity\\minwon_manse";
+const found = [..."GEDFHIJKLMNOPQRSTUVWXYZ"].map((d) => `${d}:\\${DRIVE_DIR}`).find((p) => existsSync(p));
+const dir = process.argv[2] || found || `G:\\${DRIVE_DIR}`;
 
 if (!existsSync(dir)) {
   console.error(`백업 폴더가 없습니다: ${dir}`);

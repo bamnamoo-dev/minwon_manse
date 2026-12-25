@@ -5,6 +5,7 @@ import { href, replaceHash, type Route } from "../lib/router";
 import { useTitle } from "../lib/title";
 import type { PublicMinwon } from "../lib/types";
 import { ArrowRightIcon, CloseIcon, SearchIcon, ShieldIcon } from "./Icons";
+import { LoadError } from "./Problem";
 import { PublicDetail } from "./PublicDetail";
 
 /*
@@ -21,7 +22,7 @@ import { PublicDetail } from "./PublicDetail";
 const publicSegments = (path: string[]) => (path[0] === "public" ? path.slice(1) : path);
 
 export function PublicApp({ route }: { route: Route }) {
-  const { data, error } = usePublicData();
+  const { data, error, retry } = usePublicData();
   // 탭 제목: 「졸업증명서 — 민원 서류 안내」 (링크 공유·북마크 때 보이는 이름)
   const [a, b] = publicSegments(route.path);
   const id = a === "m" ? b : a ? data?.bundle.links[a] : undefined;
@@ -40,11 +41,7 @@ export function PublicApp({ route }: { route: Route }) {
       </header>
 
       <main className="flex-1">
-        {error && (
-          <div className="mx-auto max-w-md p-8 text-center">
-            <p className="border-l-2 border-rose-600 pl-3 text-left text-sm text-rose-800">{error}</p>
-          </div>
-        )}
+        {error && <LoadError message={error} onRetry={retry} />}
         {!data && !error && <div className="p-16 text-center text-sm text-muted">안내 자료를 불러오는 중…</div>}
         {data && <PublicPage data={data} route={route} />}
       </main>

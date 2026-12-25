@@ -10,6 +10,23 @@ export interface AppData {
   categories: string[];
 }
 
+/** 데이터를 받아 화면 상태로 — 실패하면 error, retry 를 부르면 처음부터 다시 받는다 */
+function useLoaded<T>(load: () => Promise<T>): { data?: T; error?: string; retry: () => void } {
+  const [state, setState] = useState<{ data?: T; error?: string }>({});
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    load().then(
+      (data) => setState({ data }),
+      (e: Error) => setState({ error: e.message }),
+    );
+  }, [load, attempt]);
+  const retry = () => {
+    setState({});
+    setAttempt((n) => n + 1);
+  };
+  return { ...state, retry };
+}
+
 let cache: Promise<AppData> | null = null;
 /** PDF 쪽 − 인쇄 쪽 (data/edition.json printedPageOffset, 데이터를 불러올 때 채움) */
 let pageOffset = 0;
@@ -45,16 +62,7 @@ function load(): Promise<AppData> {
   return cache;
 }
 
-export function useAppData(): { data?: AppData; error?: string } {
-  const [state, setState] = useState<{ data?: AppData; error?: string }>({});
-  useEffect(() => {
-    load().then(
-      (data) => setState({ data }),
-      (e: Error) => setState({ error: e.message }),
-    );
-  }, []);
-  return state;
-}
+export const useAppData = () => useLoaded(load);
 
 /** PDF 쪽 → 페이지 이미지 경로 */
 export const pageImg = (p: number) => `${assetBase()}pages/p${p}.webp`;
@@ -108,16 +116,7 @@ function loadPublic(): Promise<PublicData> {
   return publicCache;
 }
 
-export function usePublicData(): { data?: PublicData; error?: string } {
-  const [state, setState] = useState<{ data?: PublicData; error?: string }>({});
-  useEffect(() => {
-    loadPublic().then(
-      (data) => setState({ data }),
-      (e: Error) => setState({ error: e.message }),
-    );
-  }, []);
-  return state;
-}
+export const usePublicData = () => useLoaded(loadPublic);
 
 /** 대국민 첫 화면 경로 (대국민 전용 진입이면 "/", 아니면 "/public") */
 export const publicPath = () => (isPublicOnly() ? "/" : "/public");

@@ -3,9 +3,11 @@
  *
  * 점수 방식
  * 1. 검색어를 띄어쓰기로 나눈 "단어 묶음"마다, 동의어 사전으로 대체어를 붙인다 (생기부 → 학교생활기록부)
- * 2. 각 단어가 필드에 그대로 들어 있으면 큰 점수, 두 글자 조각이 절반 이상 겹치면 부분 점수
+ * 2. 각 단어가 필드에 그대로 들어 있으면 큰 점수, 두 글자 조각이 절반 넘게 겹치면 부분 점수
+ *    (어느 제목에도 없는 말은 오타로 보고 한 글자 다른 제목도 찾는다)
  * 3. 필드 가중치: 제목 > 별칭 > 분류·사무내용 > 구비서류 > 참고사항 > 본문
  * 4. 제목이 검색어로 많이 채워질수록 가산, 빠진 단어가 있으면 감점 → 점수 순 (동점이면 제목이 짧은 것)
+ *    빠진 단어가 있고 나머지도 참고사항·본문에만 있으면 결과에서 뺀다
  * 5. 초성만 입력하면(ㅈㅇㅈㅁ) 제목 초성으로 찾는다
  */
 import { bigrams, choseong, compact, isChoseongOnly } from "./hangul";
@@ -40,6 +42,25 @@ interface Indexed<M extends AnyMinwon> {
   aliasCho: string[];
   fields: Field[];
   kindWeight: number;
+}
+
+/** 이름(제목·별칭) 필드의 가중치 하한 / 민원을 직접 설명하는 필드(제목~구비서류, 업무안내는 제목·장)의 하한 */
+const NAME_WEIGHT = 8;
+const STRONG_WEIGHT = 2;
+
+interface Term {
+  alt: string;
+  typo: boolean;
+}
+
+/** text 안에 alt 와 한 글자만 다른 부분이 있는가 */
+function oneCharOff(text: string, alt: string): boolean {
+  for (let i = 0; i + alt.length <= text.length; i++) {
+    let diff = 0;
+    for (let j = 0; j < alt.length && diff < 2; j++) if (text[i + j] !== alt[j]) diff++;
+    if (diff < 2) return true;
+  }
+  return false;
 }
 
 const field = (w: number, text: string): Field => ({ w, text, c: compact(text), bg: new Set(bigrams(text)) });
@@ -91,22 +112,37 @@ export class SearchIndex<M extends AnyMinwon = Minwon> {
     return [...alts].filter(Boolean);
   }
 
-  private termScore(alt: string, it: Indexed<M>): number {
+  /** strong: 제목·별칭·분류·사무내용·구비서류에서 맞았는가 (참고사항·본문에만 있으면 false) */
+  private termScore({ alt, typo }: Term, it: Indexed<M>): { s: number; strong: boolean } {
     const abg = bigrams(alt);
     let s = 0;
+    let strong = false;
     for (const f of it.fields) {
       if (!f.c) continue;
+      let add = 0;
       if (f.c.includes(alt)) {
-        s += f.w * 2 * (alt.length >= 2 ? 1 : 0.3);
+        add = f.w * 2 * (alt.length >= 2 ? 1 : 0.3);
+      } else if (typo && f.w >= NAME_WEIGHT && oneCharOff(f.c, alt)) {
+        add = f.w;
       } else if (abg.length >= 2) {
         let hit = 0;
         for (const b of abg) if (f.bg.has(b)) hit++;
         const ratio = hit / abg.length;
-        if (ratio >= 0.5) s += f.w * ratio * 0.8;
+        // 딱 절반만 겹치는 말은 다른 말일 때가 많다 (건강기록부 ↔ 생활기록부) → 절반을 넘어야 비슷한 말로 본다
+        if (ratio > 0.5) add = f.w * ratio * 0.8;
       }
+      s += add;
+      if (add && f.w >= STRONG_WEIGHT) strong = true;
     }
     if (it.titleC.startsWith(alt)) s += 6;
-    return s;
+    return { s, strong };
+  }
+
+  /** 어느 제목·별칭에도 없는 말이면 오타일 수 있다 → 한 글자 다른 제목도 찾는다
+   *  (재직증명서·제적증명서처럼 둘 다 있는 이름끼리는 섞이지 않게, 있는 말에는 쓰지 않는다) */
+  private asTerm(alt: string): Term {
+    const typo = alt.length >= 4 && !this.items.some((it) => it.fields.some((f) => f.w >= NAME_WEIGHT && f.c.includes(alt)));
+    return { alt, typo };
   }
 
   search(query: string, opts: { category?: string; limit?: number } = {}): Hit<M>[] {
@@ -130,7 +166,7 @@ export class SearchIndex<M extends AnyMinwon = Minwon> {
     }
 
     const terms = q.split(/\s+/).filter((t) => compact(t));
-    const groups = terms.map((t) => this.alternatives(t));
+    const groups = terms.map((t) => this.alternatives(t).map((a) => this.asTerm(a)));
     // 띄어쓰기 없이 붙인 전체 검색어도 동의어 확인 (예: "학원 등록" → "학원등록")
     const whole = compact(q);
     const wholeSyn = terms.length > 1 ? this.alternatives(whole).filter((a) => a !== whole) : [];
@@ -140,13 +176,15 @@ export class SearchIndex<M extends AnyMinwon = Minwon> {
       if (opts.category && !(it.doc.kind === "minwon" && it.doc.item.category === opts.category)) continue;
       let score = 0;
       let matched = 0;
+      let strong = false;
       const usedAlts: string[] = [];
       for (const alts of groups) {
         let best = 0;
-        let bestAlt = alts[0];
-        for (const a of alts) {
-          const s = this.termScore(a, it);
-          if (s > best) [best, bestAlt] = [s, a];
+        let bestAlt = "";
+        for (const t of alts) {
+          const r = this.termScore(t, it);
+          if (r.s > best) [best, bestAlt] = [r.s, t.alt];
+          if (r.strong) strong = true;
         }
         if (best > 0) {
           matched++;
@@ -154,9 +192,15 @@ export class SearchIndex<M extends AnyMinwon = Minwon> {
         }
         score += best;
       }
-      for (const a of wholeSyn) if (it.titleC.includes(a)) score += 25;
+      for (const a of wholeSyn) {
+        if (!it.titleC.includes(a)) continue;
+        score += 25;
+        matched = groups.length; // 검색어 전체가 동의어로 이 제목을 가리키면 빠진 단어가 없는 것으로 본다 (예: "학원 이사" → 학원 변경등록)
+      }
       if (terms.length > 1 && it.titleC.includes(whole)) score += 15;
       if (score < 0.5) continue;
+      // 빠진 단어가 있는데 나머지도 참고사항·본문에만 있으면 관련 없는 결과로 보고 뺀다 (예: "무료 와이파이" → 참고사항의 "수수료 무료")
+      if (matched < groups.length && !strong) continue;
       // 제목 중 검색어가 차지하는 비율 — 같은 단어가 들어간 긴 제목보다 딱 맞는 제목을 위로
       // (끝의 "신청"은 대부분 제목에 붙어 있어 비율 계산에서 뺀다. "신고"는 의미가 있어 남김)
       const core = it.titleC.replace(/신청$/, "") || it.titleC;

@@ -4,6 +4,7 @@ import { FormsPage } from "./components/FormsPage";
 import { CompassIcon, FileTextIcon, PhoneIcon, SearchIcon } from "./components/Icons";
 import { JudgePage } from "./components/Judge";
 import { MinwonDetail } from "./components/MinwonDetail";
+import { LoadError } from "./components/Problem";
 import { PublicApp } from "./components/Public";
 import { SearchPage } from "./components/SearchPage";
 import { isPublicOnly, useAppData, type AppData } from "./lib/data";
@@ -19,7 +20,7 @@ export default function App() {
 
 /** 담당자용(행정실 PC) */
 function StaffApp({ route }: { route: Route }) {
-  const { data, error } = useAppData();
+  const { data, error, retry } = useAppData();
   useTitle(staffTitle(data, route));
   const section = route.path[0] ?? "";
   const isJudge = section === "judge";
@@ -59,11 +60,7 @@ function StaffApp({ route }: { route: Route }) {
       </header>
 
       <main>
-        {error && (
-          <div className="mx-auto max-w-md p-8 text-center">
-            <p className="border-l-2 border-rose-600 pl-3 text-left text-sm text-rose-800">{error}</p>
-          </div>
-        )}
+        {error && <LoadError message={error} onRetry={retry} />}
         {!data && !error && (
           <div className="p-16 text-center text-sm text-muted">민원 데이터를 불러오는 중…</div>
         )}

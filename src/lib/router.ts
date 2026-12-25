@@ -15,11 +15,22 @@ export interface Route {
   params: URLSearchParams;
 }
 
-function parse(): Route {
-  const raw = window.location.hash.replace(/^#/, "") || "/";
-  const [p, q = ""] = raw.split("?");
-  return { path: p.split("/").filter(Boolean).map(decodeURIComponent), params: new URLSearchParams(q) };
+/** 주소 조각 풀기 — 링크가 잘려 % 뒤가 깨져 있으면 오류를 내지 않고 그대로 둔다(→ '찾는 페이지가 없습니다') */
+function decode(s: string): string {
+  try {
+    return decodeURIComponent(s);
+  } catch {
+    return s;
+  }
 }
+
+export function parseHash(hash: string): Route {
+  const raw = hash.replace(/^#/, "") || "/";
+  const [p, q = ""] = raw.split("?");
+  return { path: p.split("/").filter(Boolean).map(decode), params: new URLSearchParams(q) };
+}
+
+const parse = () => parseHash(window.location.hash);
 
 export function useRoute(): Route {
   const [route, setRoute] = useState(parse);

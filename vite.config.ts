@@ -29,4 +29,8 @@ export default defineConfig({
   plugins: [react(), tailwindcss(), publicEntryPlugin("/minwon/")],
   // 상대 경로 빌드: GitHub Pages(…/minwon_manse/)·nginx·하위 폴더 어디에 올려도 동작 (해시 라우팅이라 서버 설정 불필요)
   base: "./",
+  // 개발 서버가 우리 화면만 읽고 감시하게 — 정하지 않으면 폴더 안의 모든 html 을 훑는데,
+  // docs/영상/frames 의 브라우저 프로필(파일 수만 개)이 있으면 서버가 응답하지 않는다
+  optimizeDeps: { entries: ["index.html"] },
+  server: { watch: { ignored: ["**/docs/**", "**/review/**", "**/source/**"] } },
 });

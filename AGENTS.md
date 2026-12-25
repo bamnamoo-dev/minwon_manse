@@ -52,8 +52,8 @@
 - `py scripts/extract_forms_2026.py` — 2026판 민원서식 한글 통파일(`source/민원서식.hwpx`) + 편람 PDF → `public/forms/민원/` 서식 hwpx·pdf 61종 + `forms_files.json`·`forms_catalog.json` 연결 (2026-12-04 한 번 실행. 잘라낼 위치는 스크립트 안 SPECS 의 블록 번호 — 다음 판에서는 다시 정해야 함. 기존 서식 파일은 덮어쓰지 않음)
 - `npm run validate` — 데이터 검증 (빌드 전 필수)
 - `npm run dev` / `npm run build`
-- `npm test` — `scripts/test.mjs`로 실행(드라이브 문자 소문자 `c:`·`h:`일 때 Vitest "failed to find the runner" 오류 회피). `npx vitest run` 직접 실행 금지
-- `npm run backup` — git 기록 전체를 `minwon_manse.bundle` 하나로 묶어 구글 드라이브(기본 `E:\내 드라이브\antigravity\minwon_manse`)에 저장. 다른 폴더: `npm run backup -- "경로"`
+- `npm test` — `scripts/test.mjs`로 실행(드라이브 문자 소문자 `c:`·`h:`일 때 Vitest "failed to find the runner" 오류 회피). `npx vitest run` 직접 실행 금지. 테스트는 `src/` 안의 것만 찾는다(`vitest.config.ts`)
+- `npm run backup` — git 기록 전체를 `minwon_manse.bundle` 하나로 묶어 구글 드라이브(`?:\내 드라이브\antigravity\minwon_manse` — 드라이브 문자는 자동으로 찾음)에 저장. 다른 폴더: `npm run backup -- "경로"`
 
 ## 배포
 - GitHub Pages: master 에 푸시하면 `.github/workflows/deploy.yml` 이 테스트·검증·빌드 후 배포 → **https://minwon.aisen.kr**

@@ -59,3 +59,22 @@ describe("실무 표현", () => {
   });
   it("빈 검색어", () => expect(idx.search("  ")).toEqual([]));
 });
+
+/* 2026-12-25 점검에서 발견 */
+describe("학교시설·유치원 표현", () => {
+  it("체육관 대관 → 학교시설 사용이 1위", () => expect(topTitles("체육관 대관")[0]).toBe("학교시설 사용 신청"));
+  it("학교 운동장 빌리기 → 학교시설 사용이 1위", () => expect(topTitles("학교 운동장 빌리기")[0]).toBe("학교시설 사용 신청"));
+  it("유치원 폐원 → 유치원 폐쇄인가가 1위", () => expect(topTitles("유치원 폐원")[0]).toBe("유치원 폐쇄인가 신청"));
+  it("학원 이사(위치 변경) → 학원 변경등록이 1위", () => expect(topTitles("학원 이사")[0]).toBe("학원 변경등록 신청"));
+  it("학원 폐원은 그대로 학원 휴원(폐원) 신고", () => expect(topTitles("학원 폐원")[0]).toBe("학원 휴원(폐원) 신고"));
+});
+
+describe("관련 없는 결과는 내지 않는다", () => {
+  it("건강기록부는 학교생활기록부가 아니다", () => expect(idx.search("건강기록부").map((h) => h.doc.item.title).join()).not.toMatch(/생활기록부/));
+  it("무료 와이파이: 일부 단어가 참고사항에만 있는 민원은 빼서 결과 없음", () => expect(topTitles("무료 와이파이")).toEqual([]));
+  it("한 글자 오타는 계속 찾는다", () => {
+    expect(topTitles("졸엄증명서", 5)).toContain("졸업증명서 신청");
+    expect(topTitles("졸업증면서", 5)).toContain("졸업증명서 신청");
+  });
+  it("빠진 단어가 있어도 제목이 맞으면 남는다", () => expect(topTitles("1982년 이전 졸업", 10)).toContain("졸업증명서 신청"));
+});

@@ -87,6 +87,13 @@ async function suite(c: Client) {
     assert.match(r.text, /https:\/\/minwon\.aisen\.kr\/forms\//);
     assert.match(r.text, /find_issuer/);
   });
+  await check("상세: 민원인 안내용 주소가 웹 「안내 주소 복사」와 같음(data/public_links.json baseUrl)", async () => {
+    const r = await call(c, "get_minwon", { id: "M02" });
+    assert.match(r.text, /https:\/\/aisen\.kr\/minwon#\/cert-graduation/);
+  });
+  await check("검색: 편람에 없는 말(무료 와이파이·건강기록부)은 찾지 못함", async () => {
+    for (const query of ["무료 와이파이", "건강기록부"]) assert.match((await call(c, "search_minwon", { query })).text, /찾지 못했습니다/, query);
+  });
   await check("상세: 이름으로도 찾음(재학증명서)", async () => {
     const r = await call(c, "get_minwon", { id: "재학증명서" });
     assert.match(r.text, /M01/);

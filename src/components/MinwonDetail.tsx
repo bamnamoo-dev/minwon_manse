@@ -4,6 +4,7 @@ import { formUrl, hasIssueStep, pageRange, printedPage } from "../lib/data";
 import { lastSearchHash } from "../lib/router";
 import type { BirthHint } from "../lib/judge";
 import type { Minwon } from "../lib/types";
+import { publicUrl } from "../lib/publicUrl";
 import { ArrowLeftIcon, ArrowRightIcon, CheckIcon, CopyIcon, DownloadIcon, EyeIcon, FileTextIcon, PrinterIcon, PhoneIcon } from "./Icons";
 import { WhereToIssue } from "./Issue";
 import { IdentityJudge } from "./Judge";
@@ -202,8 +203,7 @@ function PublicLinkCopy({ data, id }: { data: AppData; id: string }) {
   const [copied, setCopied] = useState(false);
   const alias = Object.entries(data.bundle.publicLinks ?? {}).find(([, v]) => v === id)?.[0];
   if (!alias) return null;
-  const baseUrl = data.bundle.publicBaseUrl?.replace(/\/+$/, "");
-  const url = baseUrl ? `${baseUrl}#/${alias}` : `${window.location.origin}${window.location.pathname}#/public/${alias}`;
+  const url = publicUrl(alias, data.bundle.publicBaseUrl, `${window.location.origin}${window.location.pathname}`);
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(url);
